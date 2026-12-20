@@ -36,14 +36,16 @@ function showAccount(next, message = "") {
 
 function showProfile(user, message = "") {
   const data = user.userMetadata ?? {};
+  const draft = data.operator_profile_draft;
+  const values = draft ?? data;
   byId("title").textContent = "Your operator profile";
   byId("intro").textContent = "Describe what you do and where your expertise comes from.";
   byId("email").textContent = user.email;
   for (const key of fields) {
-    profile.elements.namedItem(key).value = typeof data[key] === "string" ? data[key] : "";
+    profile.elements.namedItem(key).value = typeof values[key] === "string" ? values[key] : "";
   }
   byId("continue").hidden = !(data.full_name && data.headline && data.expertise);
-  status.textContent = message;
+  status.textContent = message || (draft ? "Your saved draft is ready to continue." : "");
   account.reset();
   account.hidden = true;
   profile.hidden = false;
@@ -94,6 +96,12 @@ account.onsubmit = (event) => {
 profile.onsubmit = (event) => {
   event.preventDefault();
   const data = Object.fromEntries(fields.map((key) => [key, profile.elements.namedItem(key).value.trim()]));
+  if (event.submitter === byId("save-progress")) {
+    return submit(profile, async () => {
+      await updateUser({ data: { operator_profile_draft: data } });
+      status.textContent = "Progress saved. You can return to finish your profile later.";
+    });
+  }
   if (!data.full_name || !data.headline || !data.expertise) {
     status.textContent = "Enter your name, professional headline, and expertise areas.";
     return;
@@ -103,7 +111,7 @@ profile.onsubmit = (event) => {
     return;
   }
   return submit(profile, async () => {
-    showProfile(await updateUser({ data }), "Profile saved.");
+    showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }), "Profile saved.");
   });
 };
 byId("signout").onclick = () => submit(profile, async () => {
