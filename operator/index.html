@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Operator account | AmpliFi</title>
   <link rel="stylesheet" href="/operator/account.css">
+  <style>
+    .field-example { display: block; margin-top: 5px; color: #505050; font-weight: 400; }
+  </style>
   <script type="module" src="/operator/account.js"></script>
 </head>
 <body>
@@ -17,8 +20,16 @@
     <p id="intro">Create an account to start your AmpliFi operator profile.</p>
     <p id="status" role="status" aria-live="polite">Checking your account…</p>
     <form id="account" hidden>
-      <label>Email <input name="email" type="email" autocomplete="email" required></label>
-      <label id="password-field">Password <input name="password" type="password" required></label>
+      <label>
+        <span id="email-label">Email</span>
+        <input aria-labelledby="email-label" aria-describedby="email-example" name="email" type="email" autocomplete="email" required>
+        <small class="field-example" id="email-example">Example: alex.morgan@example.com</small>
+      </label>
+      <label id="password-field">
+        <span id="password-label">Password</span>
+        <input aria-labelledby="password-label" aria-describedby="password-example" name="password" type="password" required>
+        <small class="field-example" id="password-example">Use your AmpliFi password. For a new password, use at least 8 characters. A passphrase can be several unrelated words.</small>
+      </label>
       <button type="submit" id="submit">Create account</button>
       <div class="actions">
         <button type="button" class="link" id="switch">Sign in</button>
@@ -27,11 +38,31 @@
     </form>
     <form id="profile" hidden>
       <p>Signed in as <strong id="email"></strong></p>
-      <label>Full name <input name="full_name" autocomplete="name" maxlength="100" required></label>
-      <label>Professional headline <input name="headline" maxlength="120" required placeholder="Marketing operations and agency integration"></label>
-      <label>Expertise areas <input name="expertise" maxlength="240" required placeholder="Operating models, campaign governance"></label>
-      <label>Professional background <textarea name="background" maxlength="1200" rows="4"></textarea></label>
-      <label>Professional website or LinkedIn <input name="website" type="url" maxlength="400" placeholder="https://"></label>
+      <label>
+        <span id="full_name-label">Full name</span>
+        <input aria-labelledby="full_name-label" aria-describedby="full_name-example" name="full_name" autocomplete="name" maxlength="100" required>
+        <small class="field-example" id="full_name-example">Example: Alex Morgan</small>
+      </label>
+      <label>
+        <span id="headline-label">Professional headline</span>
+        <input aria-labelledby="headline-label" aria-describedby="headline-example" name="headline" maxlength="120" required>
+        <small class="field-example" id="headline-example">Example: Marketing operations strategist specializing in agency integration</small>
+      </label>
+      <label>
+        <span id="expertise-label">Expertise areas</span>
+        <input aria-labelledby="expertise-label" aria-describedby="expertise-example" name="expertise" maxlength="240" required>
+        <small class="field-example" id="expertise-example">Example: Campaign governance, agency operating models, and cross-functional workflow design</small>
+      </label>
+      <label>
+        <span id="background-label">Professional background</span>
+        <textarea aria-labelledby="background-label" aria-describedby="background-example" name="background" maxlength="1200" rows="4"></textarea>
+        <small class="field-example" id="background-example">Example: I’ve spent 12 years leading marketing operations for consumer brands. I help teams clarify agency roles and build a shared campaign planning process.</small>
+      </label>
+      <label>
+        <span id="website-label">Professional website or LinkedIn</span>
+        <input aria-labelledby="website-label" aria-describedby="website-example" name="website" type="url" maxlength="400">
+        <small class="field-example" id="website-example">Example: https://example.com/about or https://www.linkedin.com/in/your-name/</small>
+      </label>
       <p>Your profile is saved to your account. It is visible to you and AmpliFi administrators.</p>
       <button type="submit">Save profile</button>
       <div class="actions">
