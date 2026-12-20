@@ -1,11 +1,27 @@
 export const config = { path: "/*" };
 
+// Identity handles authentication for these account endpoints, including
+// bearer tokens on profile reads and updates. Site content still uses Basic auth.
+const identityRequests = new Set([
+  "GET /.netlify/identity/settings",
+  "POST /.netlify/identity/signup",
+  "POST /.netlify/identity/token",
+  "POST /.netlify/identity/verify",
+  "POST /.netlify/identity/recover",
+  "POST /.netlify/identity/logout",
+  "GET /.netlify/identity/user",
+  "PUT /.netlify/identity/user",
+]);
+
 export default function visitorAccess(request) {
   const password = Netlify.env.get("AMPLIFI_VISITOR_PASSWORD");
   const headers = { "Cache-Control": "private, no-store" };
   if (!password) {
     return new Response("Access is unavailable.", { status: 503, headers });
   }
+
+  const path = new URL(request.url).pathname;
+  if (identityRequests.has(`${request.method} ${path}`)) return;
 
   const authorization = request.headers.get("authorization") ?? "";
   const credentials = /^Basic ([A-Za-z0-9+/]+={0,2})$/i.exec(authorization);

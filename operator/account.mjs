@@ -1,0 +1,134 @@
+import {
+  confirmEmail, getUser, login, logout, recoverPassword,
+  requestPasswordRecovery, signup, updateUser,
+} from "@netlify/identity";
+
+const byId = (id) => document.getElementById(id);
+const account = byId("account");
+const profile = byId("profile");
+const status = byId("status");
+const password = account.elements.namedItem("password");
+const fields = ["full_name", "headline", "expertise", "background", "website"];
+const tokens = new URLSearchParams(location.hash.slice(1));
+let recoveryToken = tokens.get("recovery_token");
+let mode;
+
+function showAccount(next, message = "") {
+  mode = next;
+  const titles = { signup: "Become an operator", login: "Sign in", forgot: "Reset password", recover: "Choose a new password" };
+  byId("title").textContent = titles[next];
+  byId("intro").textContent = next === "signup" ? "Create your account, then confirm your email to build your profile." : "";
+  byId("submit").textContent = { signup: "Create account", login: "Sign in", forgot: "Send reset link", recover: "Save new password" }[next];
+  const email = account.elements.namedItem("email");
+  email.closest("label").hidden = next === "recover";
+  email.required = next !== "recover";
+  byId("password-field").hidden = next === "forgot";
+  password.required = next !== "forgot";
+  password.minLength = next === "signup" || next === "recover" ? 8 : 0;
+  password.autocomplete = next === "login" ? "current-password" : "new-password";
+  password.value = "";
+  byId("switch").textContent = next === "login" ? "Create an account" : "Sign in";
+  byId("forgot").hidden = next === "forgot" || next === "recover";
+  status.textContent = message;
+  profile.hidden = true;
+  account.hidden = false;
+}
+
+function showProfile(user, message = "") {
+  const data = user.userMetadata ?? {};
+  byId("title").textContent = "Your operator profile";
+  byId("intro").textContent = "Describe what you do and where your expertise comes from.";
+  byId("email").textContent = user.email;
+  for (const key of fields) {
+    profile.elements.namedItem(key).value = typeof data[key] === "string" ? data[key] : "";
+  }
+  byId("continue").hidden = !(data.full_name && data.headline && data.expertise);
+  status.textContent = message;
+  account.reset();
+  account.hidden = true;
+  profile.hidden = false;
+}
+
+async function submit(form, action) {
+  const buttons = [...form.querySelectorAll("button")];
+  buttons.forEach((button) => { button.disabled = true; });
+  status.textContent = "Working…";
+  try {
+    await action();
+  } catch (error) {
+    status.textContent = error.message || "Something went wrong. Please try again.";
+  } finally {
+    buttons.forEach((button) => { button.disabled = false; });
+  }
+}
+
+byId("switch").onclick = () => showAccount(mode === "login" ? "signup" : "login");
+byId("forgot").onclick = () => showAccount("forgot");
+account.onsubmit = (event) => {
+  event.preventDefault();
+  const data = new FormData(account);
+  const email = data.get("email").trim();
+  const secret = data.get("password");
+  return submit(account, async () => {
+    switch (mode) {
+      case "signup":
+        await signup(email, secret);
+        showAccount("login", "Check your email for a confirmation link. Check spam if it doesn’t arrive.");
+        break;
+      case "forgot":
+        await requestPasswordRecovery(email);
+        showAccount("login", "If an account uses that email address, you’ll receive a reset link.");
+        break;
+      case "recover": {
+        const user = await recoverPassword(recoveryToken, secret);
+        recoveryToken = null;
+        showProfile(user, "Your password has been updated.");
+        break;
+      }
+      default:
+        showProfile(await login(email, secret));
+    }
+  });
+};
+
+profile.onsubmit = (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(fields.map((key) => [key, profile.elements.namedItem(key).value.trim()]));
+  if (!data.full_name || !data.headline || !data.expertise) {
+    status.textContent = "Enter your name, professional headline, and expertise areas.";
+    return;
+  }
+  if (data.website && !/^https?:\/\//i.test(data.website)) {
+    status.textContent = "Enter a website beginning with https:// or http://.";
+    return;
+  }
+  return submit(profile, async () => {
+    showProfile(await updateUser({ data }), "Profile saved.");
+  });
+};
+byId("signout").onclick = () => submit(profile, async () => {
+  profile.reset();
+  await logout();
+  showAccount("login", "Signed out.");
+});
+
+async function start() {
+  const confirmation = tokens.get("confirmation_token");
+  if (confirmation || recoveryToken) history.replaceState(null, "", location.pathname);
+  try {
+    if (confirmation) {
+      showProfile(await confirmEmail(confirmation), "Email confirmed. Complete your operator profile.");
+      return;
+    }
+    if (recoveryToken) {
+      showAccount("recover");
+      return;
+    }
+    const user = await getUser();
+    if (user) showProfile(user);
+    else showAccount(location.search === "?mode=signin" ? "login" : "signup");
+  } catch {
+    showAccount("login", "This email link could not be used. Sign in or request a new password link.");
+  }
+}
+start();

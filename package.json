@@ -1,0 +1,13 @@
+{
+  "name": "amplifi",
+  "private": true,
+  "scripts": {
+    "build": "esbuild operator/account.mjs --bundle --format=esm --outfile=operator/account.js"
+  },
+  "dependencies": {
+    "@netlify/identity": "2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
