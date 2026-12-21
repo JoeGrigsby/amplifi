@@ -7,6 +7,12 @@ const byId = (id) => document.getElementById(id);
 const account = byId("account");
 const profile = byId("profile");
 const status = byId("status");
+const profileStatus = byId("profile-status");
+
+function showProfileStatus(message, state = "") {
+  profileStatus.dataset.state = state;
+  profileStatus.textContent = message;
+}
 const password = account.elements.namedItem("password");
 const fields = ["full_name", "headline", "expertise", "background", "website"];
 const tokens = new URLSearchParams(location.hash.slice(1));
@@ -59,6 +65,7 @@ function showProfile(user, message = "") {
   }
   byId("continue").hidden = !(data.full_name && data.headline && data.expertise);
   status.textContent = message || (draft ? "Your saved draft is ready to continue." : "");
+  showProfileStatus("");
   account.reset();
   account.hidden = true;
   profile.hidden = false;
@@ -67,11 +74,12 @@ function showProfile(user, message = "") {
 async function submit(form, action) {
   const buttons = [...form.querySelectorAll("button")];
   buttons.forEach((button) => { button.disabled = true; });
-  status.textContent = "Working…";
+  const feedback = form === profile ? showProfileStatus : (message) => { status.textContent = message; };
+  feedback("Working…");
   try {
     await action();
   } catch (error) {
-    status.textContent = error.message || "Something went wrong. Please try again.";
+    feedback(error.message || "Something went wrong. Please try again.", "error");
   } finally {
     buttons.forEach((button) => { button.disabled = false; });
   }
@@ -106,25 +114,27 @@ account.onsubmit = (event) => {
   });
 };
 
+profile.addEventListener("input", () => showProfileStatus(""));
 profile.onsubmit = (event) => {
   event.preventDefault();
   const data = Object.fromEntries(fields.map((key) => [key, profile.elements.namedItem(key).value.trim()]));
   if (event.submitter === byId("save-progress")) {
     return submit(profile, async () => {
       await updateUser({ data: { operator_profile_draft: data } });
-      status.textContent = "Progress saved. You can return to finish your profile later.";
+      showProfileStatus("Progress saved. You can return to finish your profile later.", "success");
     });
   }
   if (!data.full_name || !data.headline || !data.expertise) {
-    status.textContent = "Enter your name, professional headline, and expertise areas.";
+    showProfileStatus("Enter your name, professional headline, and expertise areas.", "error");
     return;
   }
   if (data.website && !/^https?:\/\//i.test(data.website)) {
-    status.textContent = "Enter a website beginning with https:// or http://.";
+    showProfileStatus("Enter a website beginning with https:// or http://.", "error");
     return;
   }
   return submit(profile, async () => {
-    showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }), "Profile saved.");
+    showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }));
+    showProfileStatus("Profile Saved", "success");
   });
 };
 byId("signout").onclick = () => submit(profile, async () => {
