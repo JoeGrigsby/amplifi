@@ -1,5 +1,5 @@
 import {
-  confirmEmail, getUser, login, logout, recoverPassword,
+  confirmEmail, getSettings, getUser, handleAuthCallback, login, logout, oauthLogin, recoverPassword,
   requestPasswordRecovery, signup, updateUser,
 } from "@netlify/identity";
 
@@ -12,6 +12,21 @@ const fields = ["full_name", "headline", "expertise", "background", "website"];
 const tokens = new URLSearchParams(location.hash.slice(1));
 let recoveryToken = tokens.get("recovery_token");
 let mode;
+const googleButton = document.createElement("button");
+googleButton.type = "button";
+googleButton.textContent = "Continue with Google";
+googleButton.hidden = true;
+byId("submit").after(googleButton);
+googleButton.onclick = () => submit(account, () => oauthLogin("google"));
+
+async function showGoogleIfAvailable() {
+  try {
+    const { providers } = await getSettings();
+    googleButton.hidden = !providers.google || !["login", "signup"].includes(mode);
+  } catch {
+    googleButton.hidden = true;
+  }
+}
 
 function showAccount(next, message = "") {
   mode = next;
@@ -32,6 +47,8 @@ function showAccount(next, message = "") {
   status.textContent = message;
   profile.hidden = true;
   account.hidden = false;
+  googleButton.hidden = true;
+  if (["login", "signup"].includes(next)) void showGoogleIfAvailable();
 }
 
 function showProfile(user, message = "") {
@@ -132,11 +149,12 @@ async function start() {
       showAccount("recover");
       return;
     }
+    await handleAuthCallback();
     const user = await getUser();
     if (user) showProfile(user);
     else showAccount(location.search === "?mode=signin" ? "login" : "signup");
   } catch {
-    showAccount("login", "This email link could not be used. Sign in or request a new password link.");
+    showAccount("login", "Sign-in could not be completed. Try signing in again or request a new password link.");
   }
 }
 start();
