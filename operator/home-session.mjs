@@ -7,6 +7,9 @@ const startLink = document.getElementById("operator-start");
 
 async function updateOperatorNavigation() {
   const operator = await getUser().catch(() => null);
+  const adminLink = document.getElementById("admin-link");
+  adminLink.hidden = !operator?.roles?.includes("platform_admin");
+  if (!accountLink) return;
   const signedIn = Boolean(operator);
   accountLink.textContent = signedIn ? "Manage Profile" : "Sign In";
   accountLink.href = signedIn ? "/operator/" : "/operator/?mode=signin";

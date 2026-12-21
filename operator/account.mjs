@@ -52,6 +52,7 @@ function showAccount(next, message = "") {
   byId("forgot").hidden = next === "forgot" || next === "recover";
   status.textContent = message;
   byId("dashboard-link").hidden = true;
+  byId("admin-link").hidden = true;
   profile.hidden = true;
   account.hidden = false;
   googleButton.hidden = true;
@@ -68,6 +69,7 @@ function showProfile(user, message = "") {
   for (const key of fields) {
     profile.elements.namedItem(key).value = typeof values[key] === "string" ? values[key] : "";
   }
+  byId("admin-link").hidden = !user.roles?.includes("platform_admin");
   const profileComplete = Boolean(data.full_name && data.headline && data.expertise);
   byId("dashboard-link").hidden = !profileComplete;
   byId("continue").hidden = !profileComplete;
