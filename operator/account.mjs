@@ -8,8 +8,12 @@ const account = byId("account");
 const profile = byId("profile");
 const status = byId("status");
 const profileStatus = byId("profile-status");
+const saveProfileButton = byId("save-profile");
 
 function showProfileStatus(message, state = "") {
+  const saved = state === "saved";
+  saveProfileButton.textContent = saved ? "Profile Saved" : "Save Profile";
+  saveProfileButton.classList.toggle("is-saved", saved);
   profileStatus.dataset.state = state;
   profileStatus.textContent = message;
 }
@@ -134,7 +138,7 @@ profile.onsubmit = (event) => {
   }
   return submit(profile, async () => {
     showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }));
-    showProfileStatus("Profile Saved", "success");
+    showProfileStatus("Profile Saved", "saved");
   });
 };
 byId("signout").onclick = () => submit(profile, async () => {
