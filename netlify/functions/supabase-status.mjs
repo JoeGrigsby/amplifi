@@ -4,12 +4,9 @@ export default async function handler(request) {
     return Response.json({ connected: false }, { status: 405, headers: { ...headers, Allow: "GET" } });
   }
 
-  const { CONTEXT, SUPABASE_URL, SUPABASE_ANON_KEY } = process.env;
-  if (CONTEXT !== "deploy-preview") {
-    return new Response(null, { status: 404, headers });
-  }
+  const { SUPABASE_URL, SUPABASE_ANON_KEY } = process.env;
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    return Response.json({ connected: false }, { status: 503, headers });
+    return new Response(null, { status: 404, headers });
   }
 
   try {
