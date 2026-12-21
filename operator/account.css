@@ -15,3 +15,38 @@ a { color: inherit; }
 .actions { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 18px; }
 #status:not(:empty) { padding: 10px 14px; background: #fff4eb; border-left: 3px solid #d8490a; }
 :focus-visible { outline: 3px solid #bf4008; outline-offset: 3px; }
+
+.auth-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+.google-sign-in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 40px;
+  background: #fff;
+  color: #1f1f1f;
+  border-color: #747775;
+  border-radius: 4px;
+  padding: 0 12px;
+  font: 500 14px/1.4 Roboto, Arial, sans-serif;
+  letter-spacing: .25px;
+}
+.google-sign-in svg { flex: none; }
+.google-sign-in:hover:not(:disabled) { background: #f8faff; }
+.google-sign-in:active:not(:disabled) { background: #edf3ff; }
+
+.profile-status { margin: 0; }
+.profile-status:not(:empty) { margin-top: 12px; }
+.profile-status[data-state="success"] { color: #146c43; font-weight: 650; }
+.profile-status[data-state="error"] { color: #a12821; }
+
+#save-profile.is-saved { background: #146c43; border-color: #146c43; }
+.profile-status[data-state="saved"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

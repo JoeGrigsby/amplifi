@@ -1,5 +1,5 @@
 import {
-  confirmEmail, getUser, login, logout, recoverPassword,
+  confirmEmail, getSettings, getUser, handleAuthCallback, login, logout, oauthLogin, recoverPassword,
   requestPasswordRecovery, signup, updateUser,
 } from "@netlify/identity";
 
@@ -7,11 +7,32 @@ const byId = (id) => document.getElementById(id);
 const account = byId("account");
 const profile = byId("profile");
 const status = byId("status");
+const profileStatus = byId("profile-status");
+const saveProfileButton = byId("save-profile");
+
+function showProfileStatus(message, state = "") {
+  const saved = state === "saved";
+  saveProfileButton.textContent = saved ? "Profile Saved" : "Save Profile";
+  saveProfileButton.classList.toggle("is-saved", saved);
+  profileStatus.dataset.state = state;
+  profileStatus.textContent = message;
+}
 const password = account.elements.namedItem("password");
 const fields = ["full_name", "headline", "expertise", "background", "website"];
 const tokens = new URLSearchParams(location.hash.slice(1));
 let recoveryToken = tokens.get("recovery_token");
 let mode;
+const googleButton = byId("google-sign-in");
+googleButton.onclick = () => submit(account, () => oauthLogin("google"));
+
+async function showGoogleIfAvailable() {
+  try {
+    const { providers } = await getSettings();
+    googleButton.hidden = !providers.google || !["login", "signup"].includes(mode);
+  } catch {
+    googleButton.hidden = true;
+  }
+}
 
 function showAccount(next, message = "") {
   mode = next;
@@ -32,6 +53,8 @@ function showAccount(next, message = "") {
   status.textContent = message;
   profile.hidden = true;
   account.hidden = false;
+  googleButton.hidden = true;
+  if (["login", "signup"].includes(next)) void showGoogleIfAvailable();
 }
 
 function showProfile(user, message = "") {
@@ -46,6 +69,7 @@ function showProfile(user, message = "") {
   }
   byId("continue").hidden = !(data.full_name && data.headline && data.expertise);
   status.textContent = message || (draft ? "Your saved draft is ready to continue." : "");
+  showProfileStatus("");
   account.reset();
   account.hidden = true;
   profile.hidden = false;
@@ -54,11 +78,12 @@ function showProfile(user, message = "") {
 async function submit(form, action) {
   const buttons = [...form.querySelectorAll("button")];
   buttons.forEach((button) => { button.disabled = true; });
-  status.textContent = "Working…";
+  const feedback = form === profile ? showProfileStatus : (message) => { status.textContent = message; };
+  feedback("Working…");
   try {
     await action();
   } catch (error) {
-    status.textContent = error.message || "Something went wrong. Please try again.";
+    feedback(error.message || "Something went wrong. Please try again.", "error");
   } finally {
     buttons.forEach((button) => { button.disabled = false; });
   }
@@ -93,25 +118,27 @@ account.onsubmit = (event) => {
   });
 };
 
+profile.addEventListener("input", () => showProfileStatus(""));
 profile.onsubmit = (event) => {
   event.preventDefault();
   const data = Object.fromEntries(fields.map((key) => [key, profile.elements.namedItem(key).value.trim()]));
   if (event.submitter === byId("save-progress")) {
     return submit(profile, async () => {
       await updateUser({ data: { operator_profile_draft: data } });
-      status.textContent = "Progress saved. You can return to finish your profile later.";
+      showProfileStatus("Progress saved. You can return to finish your profile later.", "success");
     });
   }
   if (!data.full_name || !data.headline || !data.expertise) {
-    status.textContent = "Enter your name, professional headline, and expertise areas.";
+    showProfileStatus("Enter your name, professional headline, and expertise areas.", "error");
     return;
   }
   if (data.website && !/^https?:\/\//i.test(data.website)) {
-    status.textContent = "Enter a website beginning with https:// or http://.";
+    showProfileStatus("Enter a website beginning with https:// or http://.", "error");
     return;
   }
   return submit(profile, async () => {
-    showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }), "Profile saved.");
+    showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }));
+    showProfileStatus("Profile Saved", "saved");
   });
 };
 byId("signout").onclick = () => submit(profile, async () => {
@@ -132,11 +159,12 @@ async function start() {
       showAccount("recover");
       return;
     }
+    await handleAuthCallback();
     const user = await getUser();
     if (user) showProfile(user);
     else showAccount(location.search === "?mode=signin" ? "login" : "signup");
   } catch {
-    showAccount("login", "This email link could not be used. Sign in or request a new password link.");
+    showAccount("login", "Sign-in could not be completed. Try signing in again or request a new password link.");
   }
 }
 start();
