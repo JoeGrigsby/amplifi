@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { getUser } from "@netlify/identity";
 
-export const config = { path: ["/api/mech-connections", "/api/private-mech-release"] };
+export const config = { path: ["/api/mech-connections", "/api/private-mech-release", "/mcp"] };
 
 const base = "https://nbyrielaeviobdatqkwq.supabase.co/rest/v1/";
 const table = "amplifi_private_mech_connections";
@@ -32,10 +32,9 @@ async function query(path, filters, options = {}) {
 const unauthorized = () => json({ error: "A valid private Mech credential is required." }, 401,
   { "WWW-Authenticate": 'Bearer realm="AmpliFi private Mech"' });
 
-async function readRelease(request) {
-  if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
+async function authorizedRelease(request) {
   const token = /^Bearer (amfi_[A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization") ?? "")?.[1];
-  if (!token) return unauthorized();
+  if (!token) return null;
   const [row] = await query(table, {
     token_hash: `eq.${digest(token)}`,
     revoked_at: "is.null",
@@ -43,8 +42,83 @@ async function readRelease(request) {
     select: "mech_id,release_version,snapshot",
     limit: "1",
   });
-  if (!row) return unauthorized();
-  return json({ mechId: row.mech_id, version: row.release_version, release: row.snapshot });
+  return row ? { mechId: row.mech_id, version: row.release_version, release: row.snapshot } : null;
+}
+
+async function readRelease(request) {
+  if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, { Allow: "GET" });
+  const release = await authorizedRelease(request);
+  return release ? json(release) : unauthorized();
+}
+
+const protocolVersions = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const releaseTool = {
+  name: "get_mech_release",
+  description: "Read the private AmpliFi Mech release pinned to this connection. Use its expertise, workflow, and boundaries when advising the user.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+};
+
+const rpcError = (id, code, message, status = 200) =>
+  json({ jsonrpc: "2.0", id, error: { code, message } }, status);
+
+async function handleMcp(request, url) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== url.origin && origin !== "https://claude.ai") {
+    return json({ error: "Origin not allowed." }, 403);
+  }
+  const release = await authorizedRelease(request);
+  if (!release) return unauthorized();
+  if (request.method !== "POST") return json({ error: "Use Streamable HTTP POST." }, 405, { Allow: "POST" });
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    return json({ error: "Expected application/json." }, 415);
+  }
+
+  const raw = await request.text();
+  if (raw.length > 65536) return json({ error: "MCP request too large." }, 413);
+  let message;
+  try { message = JSON.parse(raw); } catch { return rpcError(null, -32700, "Parse error", 400); }
+  if (message?.jsonrpc !== "2.0" || typeof message.method !== "string" ||
+      (message.id !== undefined && typeof message.id !== "string" && !Number.isSafeInteger(message.id))) {
+    return rpcError(null, -32600, "Invalid request", 400);
+  }
+  const { id, method, params } = message;
+  const headerVersion = request.headers.get("mcp-protocol-version");
+  if (headerVersion && !protocolVersions.includes(headerVersion)) {
+    return rpcError(id ?? null, -32600, "Unsupported MCP protocol version", 400);
+  }
+  if (id === undefined) return new Response(null, { status: 202, headers: { "Cache-Control": "no-store" } });
+
+  let result;
+  switch (method) {
+    case "initialize": {
+      if (typeof params?.protocolVersion !== "string") return rpcError(id, -32602, "Protocol version is required");
+      const protocolVersion = protocolVersions.includes(params.protocolVersion) ? params.protocolVersion : protocolVersions[0];
+      result = {
+        protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "AmpliFi", version: "1.0.0" },
+        instructions: "Use get_mech_release to load the connected operator's expertise for the user's task.",
+      };
+      break;
+    }
+    case "ping":
+      result = {};
+      break;
+    case "tools/list":
+      result = { tools: [releaseTool] };
+      break;
+    case "tools/call": {
+      const args = params?.arguments;
+      if (params?.name !== releaseTool.name || (args !== undefined &&
+          (args === null || typeof args !== "object" || Array.isArray(args) || Object.keys(args).length))) {
+        return rpcError(id, -32602, "Expected get_mech_release with no arguments");
+      }
+      result = { content: [{ type: "text", text: JSON.stringify(release) }] };
+      break;
+    }
+    default:
+      return rpcError(id, -32601, "Method not found");
+  }
+  return json({ jsonrpc: "2.0", id, result });
 }
 
 function releasePayload(release) {
@@ -120,6 +194,7 @@ async function manageConnections(request, url) {
 export default async function handler(request) {
   try {
     const url = new URL(request.url);
+    if (url.pathname === "/mcp") return await handleMcp(request, url);
     if (url.pathname === "/api/private-mech-release") return await readRelease(request);
     if (url.pathname === "/api/mech-connections") return await manageConnections(request, url);
     return json({ error: "Not found." }, 404);

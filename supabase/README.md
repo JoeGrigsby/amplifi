@@ -21,3 +21,7 @@ A workspace stores its related operators, expertise assets, Mechs, releases, and
 Migration 005 adds account-owned credentials for saved private Mech releases. The signed-in owner creates and revokes credentials from Mech Studio. A credential grants access to an immutable snapshot of one version, expires after 30 days, and is displayed only at issuance. The database stores only its hash.
 
 Send `GET /api/private-mech-release` with an `Authorization: Bearer …` header. The response includes `mechId`, `version`, and `release`. The endpoint provides the Mech configuration and linked release assets so the client can run its own agent. Missing, expired, or revoked credentials return HTTP 401.
+
+## Claude remote MCP
+
+Add `https://supportamplifi.com/mcp` as a custom web connector in Claude. Choose **API key** with **Authorization: Bearer**, and enter the credential issued for the desired private release in Studio. Claude adds the Bearer prefix. The connector exposes the read-only `get_mech_release` tool and uses the same version pin, expiration, and revocation as the private REST endpoint. Use a personal connector when the Mech is private to one operator.

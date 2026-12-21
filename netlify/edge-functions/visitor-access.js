@@ -17,6 +17,7 @@ export default function visitorAccess(request) {
   const path = new URL(request.url).pathname;
   // The private release function authenticates its own bearer credential.
   if (request.method === "GET" && path === "/api/private-mech-release") return;
+  if (path === "/mcp" && ["GET", "POST", "DELETE"].includes(request.method)) return;
   const password = Netlify.env.get("AMPLIFI_VISITOR_PASSWORD");
   const headers = { "Cache-Control": "private, no-store" };
   if (!password) {

@@ -7,6 +7,7 @@ button.active{border-color:#d8490a;color:#d8490a}button.primary:hover{background
   <label for="connection-version">Release version</label>
   <select id="connection-version"></select>
   <p>Send a GET request to <code id="connection-endpoint"></code> using the Authorization header with your bearer credential.</p>
+  <p>In Claude, add <code id="connection-mcp"></code> as a custom web connector. Choose API key and Authorization: Bearer.</p>
   <p>Credentials expire after 30 days. Each one grants read access to the selected release.</p>
   <div class="actions">
     <button type="button" id="issue-connection" class="primary">Create credential</button>
@@ -18,6 +19,7 @@ button.active{border-color:#d8490a;color:#d8490a}button.primary:hover{background
     <input id="connection-token" readonly autocomplete="off" spellcheck="false">
     <p>Copy this credential before closing. It is displayed once.</p>
     <button type="button" id="test-connection">Test credential</button>
+    <button type="button" id="test-mcp">Test Claude connector</button>
   </section>
   <h3>Credentials for this version</h3>
   <ul id="connection-list"></ul>
@@ -294,6 +296,7 @@ function showConnect(id) {
   connectionMech = mech;
   $('connection-mech').textContent = mech.name;
   $('connection-endpoint').textContent = location.origin + '/api/private-mech-release';
+  $('connection-mcp').textContent = location.origin + '/mcp';
   connectionVersion.replaceChildren(...versions.map(version => new Option('v' + version, version)));
   clearConnectionToken();
   connectionDialog.showModal();
@@ -327,6 +330,40 @@ $('test-connection').onclick = () => withConnectionStatus(async () => {
   if (data.mechId !== mechId || data.version !== version) throw Error('Unexpected Mech release.');
   return 'Verified private REST access to release v' + version + '.';
 });
+$('test-mcp').onclick = () => withConnectionStatus(async () => {
+  async function send(method, params, id, protocolVersion) {
+    const headers = {
+      Authorization: 'Bearer ' + connectionToken.value,
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+    };
+    if (protocolVersion) headers['MCP-Protocol-Version'] = protocolVersion;
+    return fetch('/mcp', {
+      method: 'POST', headers, credentials: 'omit',
+      body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
+    });
+  }
+  const init = await send('initialize', {
+    protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'AmpliFi Studio', version: '1.0' },
+  }, 1);
+  if (init.status === 401) return 'This credential no longer grants MCP access.';
+  if (!init.ok) throw Error('The MCP endpoint could not be reached.');
+  const protocol = (await init.json()).result?.protocolVersion;
+  if (!protocol) throw Error('The MCP handshake failed.');
+  const notification = await send('notifications/initialized', {}, undefined, protocol);
+  if (notification.status !== 202) throw Error('The MCP initialization notification failed.');
+  const list = await send('tools/list', {}, 2, protocol);
+  const listed = (await list.json()).result?.tools?.some(tool => tool.name === 'get_mech_release');
+  if (!listed) throw Error('The Mech tool was not discovered.');
+  const call = await send('tools/call', { name: 'get_mech_release', arguments: {} }, 3, protocol);
+  const content = (await call.json()).result?.content?.[0]?.text;
+  if (!content) throw Error('The Mech tool did not return a release.');
+  const data = JSON.parse(content);
+  const { mechId, version } = selectedConnectionRelease();
+  if (data.mechId !== mechId || data.version !== version) throw Error('Unexpected Mech release.');
+  return 'Verified MCP access to release v' + version + '.';
+});
+
 function exportMech(id){let m=db.mechs.find(x=>x.id===id);download('amplifi-mech.json',m.release)}function license(id){let m=db.mechs.find(x=>x.id===id),w=prompt('Enterprise workspace',db.workspace||'Pilot Enterprise');if(!w)return;db.licenses.push({id:uid(),mechId:id,name:m.release.name,version:m.release.version,workspace:w,created:now()});db.workspace=w;save();go('Enterprise')}function workspace(){db.workspace=val('ws');save();render()}function download(n,d){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const safeId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]+$/.test(id)?id:"";
 function importDB(el){el.files[0]?.text().then(t=>{try{let x=JSON.parse(t);if(!['operators','assets','mechs','licenses'].every(k=>Array.isArray(x[k])))throw Error();if(confirm('Replace local repository?')){db=x;save();render()}}catch{alert('Invalid repository')}})}function seed(){if(db.operators.length&&!confirm('Add illustrative records?'))return;let o={id:uid(),name:'Sample marketing operator',type:'Independent',domain:'Marketing operations',credentials:'Illustrative only',rights:'Fictional example'};db.operators.push(o);db.active=o.id;db.assets.push({id:uid(),operatorId:o.id,title:'Diagnose before automating',type:'Decision rule',domain:o.domain,complexity:'Advanced',content:'Map workflow bottlenecks and decision rights before selecting technology.',source:'Fictional example',scope:'Operator shared',status:'Approved',version:1,created:now()});save();go('Expertise repository')}
 
