@@ -9,3 +9,9 @@ Decision: use a dedicated Supabase Free project for development, with fictional 
 5. Implement authenticated server-side deployment with validation, version allocation and safe listing metadata. Then implement licensed execution and REST/MCP adapters against the same service. Do not expose expertise snapshots or allow external execution before authorization is tested.
 
 Current status: schema foundation only; not provisioned, applied, tested or connected to the Studio. The local prototype remains unchanged by this migration. Marketplace catalog currently includes historical public releases; before production, add active-release selection and withdrawal semantics. Enterprise membership, licensing, usage accounting, document storage and vector search are later migrations. No automatic production deployment.
+
+## Production account storage
+
+The production site uses the AmpliFi Supabase project for operator profiles and Studio workspaces. Existing Netlify Identity accounts remain the sign-in authority. Migration 004 creates a private account table keyed by the verified Netlify Identity ID. Netlify's account-data function is the sole writer and uses a production-only server secret.
+
+A workspace stores its related operators, expertise assets, Mechs, releases, and test activity together. A revision check prevents a stale tab from overwriting a newer workspace. Existing browser workspaces can be imported into an empty signed-in workspace using the Studio import action. The earlier normalized tables support a separate Supabase Auth design.

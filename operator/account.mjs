@@ -1,6 +1,6 @@
 import {
   confirmEmail, getSettings, getUser, handleAuthCallback, login, logout, oauthLogin, recoverPassword,
-  requestPasswordRecovery, signup, updateUser,
+  requestPasswordRecovery, signup,
 } from "@netlify/identity";
 
 const byId = (id) => document.getElementById(id);
@@ -8,6 +8,7 @@ const account = byId("account");
 const profile = byId("profile");
 const status = byId("status");
 const profileStatus = byId("profile-status");
+let storedProfile;
 const saveProfileButton = byId("save-profile");
 
 function showProfileStatus(message, state = "") {
@@ -59,10 +60,38 @@ function showAccount(next, message = "") {
   if (["login", "signup"].includes(next)) void showGoogleIfAvailable();
 }
 
-function showProfile(user, message = "") {
+async function profileRequest(options) {
+  const response = await fetch("/api/operator-profile", options);
+  const payload = await response.json();
+  if (!response.ok) throw Error(payload.error || "Profile storage is unavailable.");
+  return payload.profile;
+}
+
+function saveStoredProfile(profile) {
+  return profileRequest({
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ profile }),
+  });
+}
+
+async function openProfile(user, message = "") {
   const data = user.userMetadata ?? {};
-  const draft = data.operator_profile_draft;
-  const values = draft ?? data;
+  const fallback = Object.fromEntries(fields.map(key => [key, typeof data[key] === "string" ? data[key] : ""]));
+  try {
+    storedProfile = await profileRequest() ?? {
+      values: fallback,
+      complete: Boolean(fallback.full_name && fallback.headline && fallback.expertise),
+      draft: data.operator_profile_draft ?? null,
+    };
+    showProfile(user, storedProfile, message);
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function showProfile(user, saved, message = "") {
+  const draft = saved.draft;
+  const values = draft ?? saved.values;
   byId("title").textContent = "Your operator profile";
   byId("intro").textContent = "Describe what you do and where your expertise comes from.";
   byId("email").textContent = user.email;
@@ -70,7 +99,7 @@ function showProfile(user, message = "") {
     profile.elements.namedItem(key).value = typeof values[key] === "string" ? values[key] : "";
   }
   byId("admin-link").hidden = !user.roles?.includes("platform_admin");
-  const profileComplete = Boolean(data.full_name && data.headline && data.expertise);
+  const profileComplete = saved.complete;
   byId("dashboard-link").hidden = !profileComplete;
   byId("continue").hidden = !profileComplete;
   status.textContent = message || (draft ? "Your saved draft is ready to continue." : "");
@@ -114,11 +143,11 @@ account.onsubmit = (event) => {
       case "recover": {
         const user = await recoverPassword(recoveryToken, secret);
         recoveryToken = null;
-        showProfile(user, "Your password has been updated.");
+        await openProfile(user, "Your password has been updated.");
         break;
       }
       default:
-        showProfile(await login(email, secret));
+        await openProfile(await login(email, secret));
     }
   });
 };
@@ -129,7 +158,7 @@ profile.onsubmit = (event) => {
   const data = Object.fromEntries(fields.map((key) => [key, profile.elements.namedItem(key).value.trim()]));
   if (event.submitter === byId("save-progress")) {
     return submit(profile, async () => {
-      await updateUser({ data: { operator_profile_draft: data } });
+      storedProfile = await saveStoredProfile({ ...storedProfile, draft: data });
       showProfileStatus("Progress saved. You can return to finish your profile later.", "success");
     });
   }
@@ -142,7 +171,9 @@ profile.onsubmit = (event) => {
     return;
   }
   return submit(profile, async () => {
-    showProfile(await updateUser({ data: { ...data, operator_profile_draft: null } }));
+    storedProfile = await saveStoredProfile({ complete: true, values: data, draft: null });
+    byId("dashboard-link").hidden = false;
+    byId("continue").hidden = false;
     showProfileStatus("Profile Saved", "saved");
   });
 };
@@ -157,7 +188,7 @@ async function start() {
   if (confirmation || recoveryToken) history.replaceState(null, "", location.pathname);
   try {
     if (confirmation) {
-      showProfile(await confirmEmail(confirmation), "Email confirmed. Complete your operator profile.");
+      await openProfile(await confirmEmail(confirmation), "Email confirmed. Complete your operator profile.");
       return;
     }
     if (recoveryToken) {
@@ -166,7 +197,7 @@ async function start() {
     }
     await handleAuthCallback();
     const user = await getUser();
-    if (user) showProfile(user);
+    if (user) await openProfile(user);
     else showAccount(location.search === "?mode=signin" ? "login" : "signup");
   } catch {
     showAccount("login", "Sign-in could not be completed. Try signing in again or request a new password link.");

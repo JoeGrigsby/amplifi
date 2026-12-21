@@ -1,7 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Amplifi — Expertise infrastructure</title><style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font:15px system-ui,sans-serif}header{background:#111;color:#fff;padding:22px 5%;display:flex;justify-content:space-between;align-items:center}header strong{font-size:27px;letter-spacing:-1.5px}header small{color:#ddd}main{max-width:1200px;margin:auto;padding:24px}nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:24px}button{font:inherit;cursor:pointer;border:1px solid #ccc;border-radius:7px;background:white;padding:10px 14px;color:#111}button:hover,button.active{background:#f2f2f2}button.primary{background:#111;color:white;border-color:#111}h1{font-size:32px;letter-spacing:-1px;margin:0 0 8px}h2{font-size:21px;margin:0 0 12px}h3{margin:8px 0}p{line-height:1.55}small,.muted{color:#666}.panel{background:white;border:1px solid #ddd;border-radius:12px;padding:22px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}.grid>.panel{margin:0}label{display:block;font-size:13px;font-weight:650;margin:12px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:7px;font:inherit;background:#fff}textarea{min-height:95px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.tag{display:inline-block;padding:4px 8px;background:#f1f1f1;border-radius:5px;font-size:12px;margin:3px}.notice{background:#f5f5f5;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:20px}.check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:auto}.metric{font-size:34px;font-weight:700}.steps{display:flex;gap:5px;flex-wrap:wrap}.steps span{padding:7px;font-size:12px;background:#eee;border-radius:4px}.steps .on{background:#111;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{padding:25px;text-align:center;color:#666}hr{border:0;border-top:1px solid #ddd} [hidden]{display:none!important}
-button.active{border-color:#d8490a;color:#d8490a}button.primary:hover{background:#d8490a;border-color:#d8490a}.metric{color:#d8490a}header a{display:inline-block}.field-example{display:block;color:#565656;font-size:13px;line-height:1.5;margin:6px 0 12px;max-width:80ch}.operator-switcher{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}.operator-switcher label{margin:0}.operator-switcher select{min-width:220px;width:auto;margin:4px 0 0}.operator-switcher button{margin:0}[hidden]{display:none!important}</style><script type="module" src="/operator/home-session.js"></script></head><body><header><div><a href="index.html"><img src="media/af_logo.webp" alt="AmpliFi" style="width:82.5px;filter:invert(1)"></a><br><small>Infrastructure for human expertise</small></div><div style="display:flex;gap:16px"><a href="/operator/" style="color:white">Manage Profile</a><a href="/admin" id="admin-link" style="color:white" hidden>Admin</a></div></header><main><div class="notice">Studio data is saved in this browser. Use sample or non-confidential data.</div><div class="operator-switcher"><label for="active-operator">Studio operator<select id="active-operator"></select></label><button type="button" id="load-test-profiles">Load test profiles</button></div><nav id="nav"></nav><div id="view"></div></main><footer>AMPLIFI / Capture once. Specialize. Distribute.</footer><script>
-const $=x=>document.getElementById(x), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), uid=()=>crypto.randomUUID(), now=()=>new Date().toISOString();let db;try{db=JSON.parse(localStorage.getItem('amplifi02'))}catch{}db=db||{operators:[],assets:[],mechs:[],licenses:[],workspaces:['Pilot Enterprise'],active:null};let page='Operator dashboard',step=0,answers=[],edit=null;const tabs=['Operator dashboard','Overview','Operator profile','Capture interview','Expertise repository','Mech studio','Marketplace','Enterprise','Operations'];const types=['Decision rule','Method / workflow','Case study','Reference knowledge','Skill','Principle','Boundary','Source document'];const levels=['Foundational','Intermediate','Advanced','Expert'];const prompts=[['Scope','What professional outcome are you especially good at delivering?','Skill'],['Real incident','Describe a difficult real case, the context and the outcome.','Case study'],['Cues','What did you notice that a novice might miss?','Decision rule'],['Alternatives','What options did you consider, reject, and why?','Decision rule'],['Method','What repeatable steps or framework did you use?','Method / workflow'],['Exceptions','When does your approach fail? What should trigger escalation?','Boundary'],['Evidence','What sources or examples support this expertise?','Reference knowledge']];function save(){localStorage.setItem('amplifi02',JSON.stringify(db))}function op(){return db.operators.find(o=>o.id===db.active)}function mine(){return db.assets.filter(a=>a.operatorId===db.active)}function go(p){page=p;render()}function btn(t,fn,primary=false){return `<button ${primary?'class="primary"':''} onclick="${fn}">${t}</button>`}const fieldExamples={commercial:'One-time purchase, repeat usage charges, or a subscription for ongoing access.',
+button.active{border-color:#d8490a;color:#d8490a}button.primary:hover{background:#d8490a;border-color:#d8490a}.metric{color:#d8490a}header a{display:inline-block}.field-example{display:block;color:#565656;font-size:13px;line-height:1.5;margin:6px 0 12px;max-width:80ch}.operator-switcher{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}.operator-switcher label{margin:0}.operator-switcher select{min-width:220px;width:auto;margin:4px 0 0}.operator-switcher button{margin:0}[hidden]{display:none!important}</style><script type="module" src="/operator/home-session.js"></script></head><body><header><div><a href="index.html"><img src="media/af_logo.webp" alt="AmpliFi" style="width:82.5px;filter:invert(1)"></a><br><small>Infrastructure for human expertise</small></div><div style="display:flex;gap:16px"><a href="/operator/" style="color:white">Manage Profile</a><a href="/admin" id="admin-link" style="color:white" hidden>Admin</a></div></header><main><div class="notice"><span id="storage-status" role="status">Connecting to workspace storage…</span> <button type="button" id="import-browser-data" hidden>Import browser workspace</button></div><div class="operator-switcher" hidden id="workspace-switcher"><label for="active-operator">Studio operator<select id="active-operator"></select></label><button type="button" id="load-test-profiles">Load test profiles</button></div><nav id="nav" hidden></nav><div id="view" hidden></div></main><footer>AMPLIFI / Capture once. Specialize. Distribute.</footer><script>
+const $=x=>document.getElementById(x), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), uid=()=>crypto.randomUUID(), now=()=>new Date().toISOString();let db;try{db=JSON.parse(localStorage.getItem('amplifi02'))}catch{}db=db||{operators:[],assets:[],mechs:[],licenses:[],workspaces:['Pilot Enterprise'],active:null};let page='Operator dashboard',step=0,answers=[],edit=null;const tabs=['Operator dashboard','Overview','Operator profile','Capture interview','Expertise repository','Mech studio','Marketplace','Enterprise','Operations'];const types=['Decision rule','Method / workflow','Case study','Reference knowledge','Skill','Principle','Boundary','Source document'];const levels=['Foundational','Intermediate','Advanced','Expert'];const prompts=[['Scope','What professional outcome are you especially good at delivering?','Skill'],['Real incident','Describe a difficult real case, the context and the outcome.','Case study'],['Cues','What did you notice that a novice might miss?','Decision rule'],['Alternatives','What options did you consider, reject, and why?','Decision rule'],['Method','What repeatable steps or framework did you use?','Method / workflow'],['Exceptions','When does your approach fail? What should trigger escalation?','Boundary'],['Evidence','What sources or examples support this expertise?','Reference knowledge']];function save(){queueWorkspaceSave()}function op(){return db.operators.find(o=>o.id===db.active)}function mine(){return db.assets.filter(a=>a.operatorId===db.active)}function go(p){page=p;render()}function btn(t,fn,primary=false){return `<button ${primary?'class="primary"':''} onclick="${fn}">${t}</button>`}const fieldExamples={commercial:'One-time purchase, repeat usage charges, or a subscription for ongoing access.',
   "on": "Alex Morgan",
   "ot": "Choose Independent if you’re building for yourself, or Enterprise if you’re building within an organization.",
   "ow": "Vista Marketing Operations",
@@ -160,11 +160,110 @@ function restoreJoeMechs() {
   }
 }
 
-if (isJoeProfile(op())) {
+const workspaceStatus = $('storage-status');
+const importBrowserButton = $('import-browser-data');
+const browserWorkspace = db.operators.length ? db : null;
+let revision = 0;
+let pendingWorkspace;
+let savingWorkspace = false;
+let workspaceFailed = false;
+let signedInWorkspace = false;
+
+async function workspaceRequest(options) {
+  const response = await fetch('/api/studio-workspace', options);
+  const data = await response.json();
+  if (response.status === 401 && !options) return null;
+  if (!response.ok) {
+    const error = Error(data.error || 'Workspace storage is unavailable.');
+    error.conflict = response.status === 409;
+    throw error;
+  }
+  return data;
+}
+
+function queueWorkspaceSave() {
+  if (!signedInWorkspace) {
+    localStorage.setItem('amplifi02', JSON.stringify(db));
+    return;
+  }
+  pendingWorkspace = JSON.stringify(db);
+  void flushWorkspace();
+}
+
+addEventListener('beforeunload', event => {
+  if (!savingWorkspace && !pendingWorkspace) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
+
+async function flushWorkspace() {
+  if (savingWorkspace || workspaceFailed || !pendingWorkspace) return;
+  savingWorkspace = true;
+  workspaceStatus.textContent = 'Saving to your account…';
+  try {
+    while (pendingWorkspace) {
+      const snapshot = pendingWorkspace;
+      const data = await workspaceRequest({
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{"workspace":' + snapshot + ',"revision":' + revision + '}',
+      });
+      revision = data.revision;
+      if (pendingWorkspace === snapshot) pendingWorkspace = null;
+    }
+    workspaceStatus.textContent = 'Saved to your AmpliFi account.';
+  } catch (error) {
+    workspaceFailed = Boolean(error.conflict);
+    workspaceStatus.textContent = workspaceFailed
+      ? error.message + ' You can export your current workspace from Operations before reloading.'
+      : 'Workspace save failed. It will retry on your next change.';
+  } finally {
+    savingWorkspace = false;
+  }
+}
+
+importBrowserButton.addEventListener('click', () => {
+  if (revision || savingWorkspace || pendingWorkspace) return;
+  if (!confirm('Import the Studio profiles and Mechs saved in this browser into your signed-in account?')) return;
+  db = browserWorkspace;
+  importBrowserButton.hidden = true;
   restoreJoeMechs();
   save();
-}
-render();
+  render();
+});
 
-if(location.hash){const target=decodeURIComponent(location.hash.slice(1));if(tabs.includes(target))go(target)}
+async function openWorkspace() {
+  try {
+    const data = await workspaceRequest();
+    if (data) {
+      signedInWorkspace = true;
+      revision = data.revision;
+      db = data.workspace ?? {
+        operators: [], assets: [], mechs: [], licenses: [], workspaces: ['Pilot Enterprise'], active: null,
+      };
+      importBrowserButton.hidden = Boolean(data.workspace || !browserWorkspace);
+      workspaceStatus.textContent = 'Studio saves to your AmpliFi account.';
+    } else {
+      const signIn = document.createElement('a');
+      signIn.href = '/operator/?mode=signin';
+      signIn.textContent = 'Sign in';
+      workspaceStatus.replaceChildren(signIn, ' to save Studio data to your AmpliFi account. Guest data is stored in this browser.');
+    }
+    if (isJoeProfile(op())) {
+      const before = JSON.stringify(db);
+      restoreJoeMechs();
+      if (JSON.stringify(db) !== before) save();
+    }
+    const target = decodeURIComponent(location.hash.slice(1));
+    if (tabs.includes(target)) page = target;
+    $('workspace-switcher').hidden = false;
+    $('nav').hidden = false;
+    $('view').hidden = false;
+    render();
+  } catch {
+    workspaceStatus.textContent = 'Account storage is temporarily unavailable. Reload to try again.';
+  }
+}
+
+void openWorkspace();
 </script></body></html>
