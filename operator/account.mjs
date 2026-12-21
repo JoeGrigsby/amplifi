@@ -51,6 +51,7 @@ function showAccount(next, message = "") {
   byId("switch").textContent = next === "login" ? "Create an account" : "Sign in";
   byId("forgot").hidden = next === "forgot" || next === "recover";
   status.textContent = message;
+  byId("dashboard-link").hidden = true;
   profile.hidden = true;
   account.hidden = false;
   googleButton.hidden = true;
@@ -67,7 +68,9 @@ function showProfile(user, message = "") {
   for (const key of fields) {
     profile.elements.namedItem(key).value = typeof values[key] === "string" ? values[key] : "";
   }
-  byId("continue").hidden = !(data.full_name && data.headline && data.expertise);
+  const profileComplete = Boolean(data.full_name && data.headline && data.expertise);
+  byId("dashboard-link").hidden = !profileComplete;
+  byId("continue").hidden = !profileComplete;
   status.textContent = message || (draft ? "Your saved draft is ready to continue." : "");
   showProfileStatus("");
   account.reset();

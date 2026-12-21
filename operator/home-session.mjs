@@ -1,14 +1,22 @@
 import { getUser } from "@netlify/identity";
 
 const accountLink = document.getElementById("operator-account");
+const dashboardLink = document.getElementById("operator-dashboard");
+const registerLink = document.getElementById("operator-register");
+const startLink = document.getElementById("operator-start");
 
-async function updateAccountLink() {
-  const operator = await getUser();
-  accountLink.textContent = operator ? "Manage Profile" : "Sign In";
-  accountLink.href = operator ? "/operator/" : "/operator/?mode=signin";
+async function updateOperatorNavigation() {
+  const operator = await getUser().catch(() => null);
+  const signedIn = Boolean(operator);
+  accountLink.textContent = signedIn ? "Manage Profile" : "Sign In";
+  accountLink.href = signedIn ? "/operator/" : "/operator/?mode=signin";
+  dashboardLink.hidden = !signedIn;
+  registerLink.hidden = signedIn;
+  startLink.textContent = signedIn ? "View Dashboard →" : "Become an operator →";
+  startLink.href = signedIn ? dashboardLink.href : registerLink.href;
 }
 
 window.addEventListener("pageshow", (event) => {
-  if (event.persisted) void updateAccountLink();
+  if (event.persisted) void updateOperatorNavigation();
 });
-void updateAccountLink();
+void updateOperatorNavigation();
