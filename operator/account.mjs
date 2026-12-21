@@ -12,11 +12,7 @@ const fields = ["full_name", "headline", "expertise", "background", "website"];
 const tokens = new URLSearchParams(location.hash.slice(1));
 let recoveryToken = tokens.get("recovery_token");
 let mode;
-const googleButton = document.createElement("button");
-googleButton.type = "button";
-googleButton.textContent = "Continue with Google";
-googleButton.hidden = true;
-byId("submit").after(googleButton);
+const googleButton = byId("google-sign-in");
 googleButton.onclick = () => submit(account, () => oauthLogin("google"));
 
 async function showGoogleIfAvailable() {
