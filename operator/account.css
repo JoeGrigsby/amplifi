@@ -34,3 +34,8 @@ a { color: inherit; }
 .google-sign-in svg { flex: none; }
 .google-sign-in:hover:not(:disabled) { background: #f8faff; }
 .google-sign-in:active:not(:disabled) { background: #edf3ff; }
+
+.profile-status { margin: 0; }
+.profile-status:not(:empty) { margin-top: 12px; }
+.profile-status[data-state="success"] { color: #146c43; font-weight: 650; }
+.profile-status[data-state="error"] { color: #a12821; }
