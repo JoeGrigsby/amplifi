@@ -15,3 +15,9 @@ Current status: schema foundation only; not provisioned, applied, tested or conn
 The production site uses the AmpliFi Supabase project for operator profiles and Studio workspaces. Existing Netlify Identity accounts remain the sign-in authority. Migration 004 creates a private account table keyed by the verified Netlify Identity ID. Netlify's account-data function is the sole writer and uses a production-only server secret.
 
 A workspace stores its related operators, expertise assets, Mechs, releases, and test activity together. A revision check prevents a stale tab from overwriting a newer workspace. Existing browser workspaces can be imported into an empty signed-in workspace using the Studio import action. The earlier normalized tables support a separate Supabase Auth design.
+
+## Private REST connections
+
+Migration 005 adds account-owned credentials for saved private Mech releases. The signed-in owner creates and revokes credentials from Mech Studio. A credential grants access to an immutable snapshot of one version, expires after 30 days, and is displayed only at issuance. The database stores only its hash.
+
+Send `GET /api/private-mech-release` with an `Authorization: Bearer …` header. The response includes `mechId`, `version`, and `release`. The endpoint provides the Mech configuration and linked release assets so the client can run its own agent. Missing, expired, or revoked credentials return HTTP 401.

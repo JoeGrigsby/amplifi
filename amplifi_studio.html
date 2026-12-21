@@ -1,6 +1,28 @@
 <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Amplifi — Expertise infrastructure</title><style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font:15px system-ui,sans-serif}header{background:#111;color:#fff;padding:22px 5%;display:flex;justify-content:space-between;align-items:center}header strong{font-size:27px;letter-spacing:-1.5px}header small{color:#ddd}main{max-width:1200px;margin:auto;padding:24px}nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:24px}button{font:inherit;cursor:pointer;border:1px solid #ccc;border-radius:7px;background:white;padding:10px 14px;color:#111}button:hover,button.active{background:#f2f2f2}button.primary{background:#111;color:white;border-color:#111}h1{font-size:32px;letter-spacing:-1px;margin:0 0 8px}h2{font-size:21px;margin:0 0 12px}h3{margin:8px 0}p{line-height:1.55}small,.muted{color:#666}.panel{background:white;border:1px solid #ddd;border-radius:12px;padding:22px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}.grid>.panel{margin:0}label{display:block;font-size:13px;font-weight:650;margin:12px 0 5px}input,select,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:7px;font:inherit;background:#fff}textarea{min-height:95px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}.tag{display:inline-block;padding:4px 8px;background:#f1f1f1;border-radius:5px;font-size:12px;margin:3px}.notice{background:#f5f5f5;padding:12px 16px;border-radius:8px;font-size:13px;margin-bottom:20px}.check{display:flex;gap:8px;align-items:center;font-weight:400}.check input{width:auto}.metric{font-size:34px;font-weight:700}.steps{display:flex;gap:5px;flex-wrap:wrap}.steps span{padding:7px;font-size:12px;background:#eee;border-radius:4px}.steps .on{background:#111;color:white}pre{white-space:pre-wrap;overflow-wrap:anywhere}footer{padding:25px;text-align:center;color:#666}hr{border:0;border-top:1px solid #ddd} [hidden]{display:none!important}
-button.active{border-color:#d8490a;color:#d8490a}button.primary:hover{background:#d8490a;border-color:#d8490a}.metric{color:#d8490a}header a{display:inline-block}.field-example{display:block;color:#565656;font-size:13px;line-height:1.5;margin:6px 0 12px;max-width:80ch}.operator-switcher{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}.operator-switcher label{margin:0}.operator-switcher select{min-width:220px;width:auto;margin:4px 0 0}.operator-switcher button{margin:0}[hidden]{display:none!important}</style><script type="module" src="/operator/home-session.js"></script></head><body><header><div><a href="index.html"><img src="media/af_logo.webp" alt="AmpliFi" style="width:82.5px;filter:invert(1)"></a><br><small>Infrastructure for human expertise</small></div><div style="display:flex;gap:16px"><a href="/operator/" style="color:white">Manage Profile</a><a href="/admin" id="admin-link" style="color:white" hidden>Admin</a></div></header><main><div class="notice"><span id="storage-status" role="status">Connecting to workspace storage…</span> <button type="button" id="import-browser-data" hidden>Import this browser’s workspace into my account</button></div><div class="operator-switcher" hidden id="workspace-switcher"><label for="active-operator">Studio operator<select id="active-operator"></select></label><button type="button" id="load-test-profiles">Load test profiles</button></div><nav id="nav" hidden></nav><div id="view" hidden></div></main><footer>AMPLIFI / Capture once. Specialize. Distribute.</footer><script>
+button.active{border-color:#d8490a;color:#d8490a}button.primary:hover{background:#d8490a;border-color:#d8490a}.metric{color:#d8490a}header a{display:inline-block}.field-example{display:block;color:#565656;font-size:13px;line-height:1.5;margin:6px 0 12px;max-width:80ch}.operator-switcher{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}.operator-switcher label{margin:0}.operator-switcher select{min-width:220px;width:auto;margin:4px 0 0}.operator-switcher button{margin:0}[hidden]{display:none!important}#connection-dialog{width:min(92vw,620px);max-height:85vh;border:1px solid #ddd;border-radius:14px;padding:24px}#connection-dialog::backdrop{background:#0008}#connection-dialog code{overflow-wrap:anywhere}#connection-dialog li{margin-bottom:8px}#connection-dialog input{width:100%}</style><script type="module" src="/operator/home-session.js"></script></head><body><header><div><a href="index.html"><img src="media/af_logo.webp" alt="AmpliFi" style="width:82.5px;filter:invert(1)"></a><br><small>Infrastructure for human expertise</small></div><div style="display:flex;gap:16px"><a href="/operator/" style="color:white">Manage Profile</a><a href="/admin" id="admin-link" style="color:white" hidden>Admin</a></div></header><main><div class="notice"><span id="storage-status" role="status">Connecting to workspace storage…</span> <button type="button" id="import-browser-data" hidden>Import this browser’s workspace into my account</button></div><div class="operator-switcher" hidden id="workspace-switcher"><label for="active-operator">Studio operator<select id="active-operator"></select></label><button type="button" id="load-test-profiles">Load test profiles</button></div><nav id="nav" hidden></nav><div id="view" hidden></div></main>
+<dialog id="connection-dialog" aria-labelledby="connection-heading">
+  <h2 id="connection-heading">Private REST connection</h2>
+  <p id="connection-mech"></p>
+  <label for="connection-version">Release version</label>
+  <select id="connection-version"></select>
+  <p>Send a GET request to <code id="connection-endpoint"></code> using the Authorization header with your bearer credential.</p>
+  <p>Credentials expire after 30 days. Each one grants read access to the selected release.</p>
+  <div class="actions">
+    <button type="button" id="issue-connection" class="primary">Create credential</button>
+    <button type="button" id="close-connection">Close</button>
+  </div>
+  <p id="connection-status" role="status"></p>
+  <section id="connection-secret" hidden>
+    <label for="connection-token">Bearer credential</label>
+    <input id="connection-token" readonly autocomplete="off" spellcheck="false">
+    <p>Copy this credential before closing. It is displayed once.</p>
+    <button type="button" id="test-connection">Test credential</button>
+  </section>
+  <h3>Credentials for this version</h3>
+  <ul id="connection-list"></ul>
+</dialog>
+<footer>AMPLIFI / Capture once. Specialize. Distribute.</footer><script>
 const $=x=>document.getElementById(x), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), uid=()=>crypto.randomUUID(), now=()=>new Date().toISOString();let db;try{db=JSON.parse(localStorage.getItem('amplifi02'))}catch{}db=db||{operators:[],assets:[],mechs:[],licenses:[],workspaces:['Pilot Enterprise'],active:null};let page='Operator dashboard',step=0,answers=[],edit=null;const tabs=['Operator dashboard','Overview','Operator profile','Capture interview','Expertise repository','Mech studio','Marketplace','Enterprise','Operations'];const types=['Decision rule','Method / workflow','Case study','Reference knowledge','Skill','Principle','Boundary','Source document'];const levels=['Foundational','Intermediate','Advanced','Expert'];const prompts=[['Scope','What professional outcome are you especially good at delivering?','Skill'],['Real incident','Describe a difficult real case, the context and the outcome.','Case study'],['Cues','What did you notice that a novice might miss?','Decision rule'],['Alternatives','What options did you consider, reject, and why?','Decision rule'],['Method','What repeatable steps or framework did you use?','Method / workflow'],['Exceptions','When does your approach fail? What should trigger escalation?','Boundary'],['Evidence','What sources or examples support this expertise?','Reference knowledge']];function save(){queueWorkspaceSave()}function op(){return db.operators.find(o=>o.id===db.active)}function mine(){return db.assets.filter(a=>a.operatorId===db.active)}function go(p){page=p;render()}function btn(t,fn,primary=false){return `<button ${primary?'class="primary"':''} onclick="${fn}">${t}</button>`}const fieldExamples={commercial:'One-time purchase, repeat usage charges, or a subscription for ongoing access.',
   "on": "Alex Morgan",
   "ot": "Choose Independent if you’re building for yourself, or Enterprise if you’re building within an organization.",
@@ -184,7 +206,128 @@ async function persistRelease(workspace, version) {
     savingWorkspace = false;
     controls.forEach(element => { element.inert = false; });
   }
-}function mechCard(m,mode){let r=mode==='studio'?m:m.release;return `<div class="panel"><span class="tag">${esc(r.visibility)}</span><h3>${esc(r.name)}</h3><p>${esc(r.purpose)}</p><small>${m.release?'Released v'+esc(m.release.version):'Draft only'} · ${r.links.length} linked assets</small>${mode==='market'?`<p>License: ${esc(r.licenseTerms||'Negotiated')}</p><p>Indicative price: ${'USD 0 — free evaluation'}</p>`:''}<div class="actions">${mode==='studio'?btn('Edit',`edit='${safeId(m.id)}';go('Mech studio')`):''}${mode==='studio'&&m.release?btn('Connect (preview)',`showConnect('${safeId(m.id)}')`):''}${mode==='studio'&&m.release?btn('Export release',`exportMech('${safeId(m.id)}')`):''}${mode==='market'?btn('Get evaluation access',`license('${safeId(m.id)}')`,true):''}</div></div>`}function showConnect(id){const m=db.mechs.find(x=>x.id===id&&x.operatorId===db.active);if(!m?.release)return;alert('Deployment v'+m.release.version+' — MCP and REST access pending server-side authentication, storage and execution. No live endpoint or credential has been issued.')}function exportMech(id){let m=db.mechs.find(x=>x.id===id);download('amplifi-mech.json',m.release)}function license(id){let m=db.mechs.find(x=>x.id===id),w=prompt('Enterprise workspace',db.workspace||'Pilot Enterprise');if(!w)return;db.licenses.push({id:uid(),mechId:id,name:m.release.name,version:m.release.version,workspace:w,created:now()});db.workspace=w;save();go('Enterprise')}function workspace(){db.workspace=val('ws');save();render()}function download(n,d){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const safeId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]+$/.test(id)?id:"";
+}function mechCard(m,mode){let r=mode==='studio'?m:m.release;return `<div class="panel"><span class="tag">${esc(r.visibility)}</span><h3>${esc(r.name)}</h3><p>${esc(r.purpose)}</p><small>${m.release?'Released v'+esc(m.release.version):'Draft only'} · ${r.links.length} linked assets</small>${mode==='market'?`<p>License: ${esc(r.licenseTerms||'Negotiated')}</p><p>Indicative price: ${'USD 0 — free evaluation'}</p>`:''}<div class="actions">${mode==='studio'?btn('Edit',`edit='${safeId(m.id)}';go('Mech studio')`):''}${mode==='studio'&&signedInWorkspace&&m.release&&privateVersions(m).length?btn('Private REST connection',`showConnect('${safeId(m.id)}')`):''}${mode==='studio'&&m.release?btn('Export release',`exportMech('${safeId(m.id)}')`):''}${mode==='market'?btn('Get evaluation access',`license('${safeId(m.id)}')`,true):''}</div></div>`}function privateVersions(mech) {
+  return [...new Set([...(mech.history ?? []), mech.release]
+    .filter(release => release?.visibility === 'Private')
+    .map(release => release.version))].sort((a, b) => b - a);
+}
+
+const connectionDialog = $('connection-dialog');
+const connectionStatus = $('connection-status');
+const connectionVersion = $('connection-version');
+const connectionList = $('connection-list');
+const connectionToken = $('connection-token');
+let connectionMech;
+let connectionBusy = false;
+
+async function connectionRequest(method, data) {
+  const url = '/api/mech-connections';
+  const response = method === 'GET'
+    ? await fetch(url + '?' + new URLSearchParams(data))
+    : await fetch(url, {
+      method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    });
+  const payload = await response.json();
+  if (!response.ok) throw Error(payload.error || 'Unable to manage this connection.');
+  return payload;
+}
+
+async function withConnectionStatus(action) {
+  if (connectionBusy) return;
+  connectionBusy = true;
+  connectionDialog.querySelectorAll('button,select').forEach(control => { control.disabled = true; });
+  connectionStatus.textContent = 'Working…';
+  try {
+    connectionStatus.textContent = await action() || '';
+  } catch (error) {
+    connectionStatus.textContent = error.message || 'Connection request failed.';
+  } finally {
+    connectionBusy = false;
+    connectionDialog.querySelectorAll('button,select').forEach(control => { control.disabled = false; });
+  }
+}
+
+function clearConnectionToken() {
+  connectionToken.value = '';
+  $('connection-secret').hidden = true;
+}
+
+function selectedConnectionRelease() {
+  return { mechId: connectionMech.id, version: Number(connectionVersion.value) };
+}
+
+async function renderConnections() {
+  connectionList.replaceChildren();
+  const { connections } = await connectionRequest('GET', selectedConnectionRelease());
+  for (const record of connections) {
+    const item = document.createElement('li');
+    const expires = new Date(record.expires_at);
+    const state = record.revoked_at ? 'Revoked' : expires <= new Date() ? 'Expired' : 'Active';
+    item.textContent = state + ' · expires ' + expires.toLocaleDateString() + ' · ' + record.id.slice(0, 8) + ' ';
+    if (state === 'Active') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Revoke';
+      button.setAttribute('aria-label', 'Revoke credential ' + record.id.slice(0, 8));
+      button.onclick = () => withConnectionStatus(async () => {
+        await connectionRequest('DELETE', { id: record.id });
+        await renderConnections();
+        return 'Credential revoked.';
+      });
+      item.append(button);
+    }
+    connectionList.append(item);
+  }
+  if (!connections.length) {
+    const item = document.createElement('li');
+    item.textContent = 'No credentials for this release.';
+    connectionList.append(item);
+  }
+}
+
+function showConnect(id) {
+  if (!signedInWorkspace || connectionDialog.open) return;
+  const mech = db.mechs.find(item => item.id === id && item.operatorId === db.active);
+  if (!mech?.release) return;
+  const versions = privateVersions(mech);
+  if (!versions.length) return;
+  connectionMech = mech;
+  $('connection-mech').textContent = mech.name;
+  $('connection-endpoint').textContent = location.origin + '/api/private-mech-release';
+  connectionVersion.replaceChildren(...versions.map(version => new Option('v' + version, version)));
+  clearConnectionToken();
+  connectionDialog.showModal();
+  void withConnectionStatus(renderConnections);
+}
+
+$('close-connection').onclick = () => connectionDialog.close();
+connectionDialog.addEventListener('cancel', event => {
+  if (connectionBusy) event.preventDefault();
+});
+connectionDialog.addEventListener('close', clearConnectionToken);
+connectionVersion.onchange = () => {
+  clearConnectionToken();
+  void withConnectionStatus(renderConnections);
+};
+$('issue-connection').onclick = () => withConnectionStatus(async () => {
+  const result = await connectionRequest('POST', selectedConnectionRelease());
+  connectionToken.value = result.token;
+  $('connection-secret').hidden = false;
+  await renderConnections();
+  return 'Credential created. Copy it before closing.';
+});
+$('test-connection').onclick = () => withConnectionStatus(async () => {
+  const response = await fetch('/api/private-mech-release', {
+    headers: { Authorization: 'Bearer ' + connectionToken.value }, credentials: 'omit',
+  });
+  if (response.status === 401) return 'This credential no longer grants access.';
+  if (!response.ok) throw Error('The private endpoint could not be reached.');
+  const data = await response.json();
+  const { mechId, version } = selectedConnectionRelease();
+  if (data.mechId !== mechId || data.version !== version) throw Error('Unexpected Mech release.');
+  return 'Verified private REST access to release v' + version + '.';
+});
+function exportMech(id){let m=db.mechs.find(x=>x.id===id);download('amplifi-mech.json',m.release)}function license(id){let m=db.mechs.find(x=>x.id===id),w=prompt('Enterprise workspace',db.workspace||'Pilot Enterprise');if(!w)return;db.licenses.push({id:uid(),mechId:id,name:m.release.name,version:m.release.version,workspace:w,created:now()});db.workspace=w;save();go('Enterprise')}function workspace(){db.workspace=val('ws');save();render()}function download(n,d){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}const safeId=id=>typeof id==="string"&&/^[a-zA-Z0-9_-]+$/.test(id)?id:"";
 function importDB(el){el.files[0]?.text().then(t=>{try{let x=JSON.parse(t);if(!['operators','assets','mechs','licenses'].every(k=>Array.isArray(x[k])))throw Error();if(confirm('Replace local repository?')){db=x;save();render()}}catch{alert('Invalid repository')}})}function seed(){if(db.operators.length&&!confirm('Add illustrative records?'))return;let o={id:uid(),name:'Sample marketing operator',type:'Independent',domain:'Marketing operations',credentials:'Illustrative only',rights:'Fictional example'};db.operators.push(o);db.active=o.id;db.assets.push({id:uid(),operatorId:o.id,title:'Diagnose before automating',type:'Decision rule',domain:o.domain,complexity:'Advanced',content:'Map workflow bottlenecks and decision rights before selecting technology.',source:'Fictional example',scope:'Operator shared',status:'Approved',version:1,created:now()});save();go('Expertise repository')}
 
 function restoreJoeMechs() {

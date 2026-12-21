@@ -14,13 +14,15 @@ const identityRequests = new Set([
 ]);
 
 export default function visitorAccess(request) {
+  const path = new URL(request.url).pathname;
+  // The private release function authenticates its own bearer credential.
+  if (request.method === "GET" && path === "/api/private-mech-release") return;
   const password = Netlify.env.get("AMPLIFI_VISITOR_PASSWORD");
   const headers = { "Cache-Control": "private, no-store" };
   if (!password) {
     return new Response("Access is unavailable.", { status: 503, headers });
   }
 
-  const path = new URL(request.url).pathname;
   if (identityRequests.has(`${request.method} ${path}`)) return;
 
   const authorization = request.headers.get("authorization") ?? "";
