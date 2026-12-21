@@ -39,3 +39,14 @@ a { color: inherit; }
 .profile-status:not(:empty) { margin-top: 12px; }
 .profile-status[data-state="success"] { color: #146c43; font-weight: 650; }
 .profile-status[data-state="error"] { color: #a12821; }
+
+#save-profile.is-saved { background: #146c43; border-color: #146c43; }
+.profile-status[data-state="saved"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
