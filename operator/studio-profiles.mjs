@@ -137,7 +137,7 @@ export function importDemoRoster(db, roster) {
       };
       db.operators.push(operator);
     }
-    if (entry.photoData && !operator.profilePhoto && !operator.profilePhotoData) {
+    if (entry.photoData && !operator.profilePhoto && operator.profilePhotoData === undefined) {
       operator.profilePhotoData = entry.photoData;
     }
     for (const mech of entry.mechs) {
