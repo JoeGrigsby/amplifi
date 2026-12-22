@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="/operator/account.css">
   <style>
     .field-example { display: block; margin-top: 5px; color: #505050; font-weight: 400; }
+    .studio-operator-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .studio-operator-controls label { margin: 0; }
+    .studio-operator-controls select { max-width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid #aaa; border-radius: 6px; font: inherit; }
   </style>
   <script type="module" src="/operator/account.js"></script>
 </head>
@@ -50,6 +53,14 @@
         <button type="button" class="link" id="forgot">Reset password</button>
       </div>
     </form>
+    <section id="studio-operator-section" aria-label="Studio operator selection" hidden>
+      <div class="studio-operator-controls">
+        <label for="active-operator">Studio Operator:</label>
+        <select id="active-operator" disabled><option value="">Select an operator</option></select>
+        <button type="button" id="load-test-profiles" disabled>Load test profiles</button>
+      </div>
+      <p id="studio-operator-status" role="status"></p>
+    </section>
     <form id="profile" hidden>
       <p>Signed in as <strong id="email"></strong></p>
       <label>

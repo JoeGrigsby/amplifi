@@ -2,6 +2,7 @@ import {
   confirmEmail, getSettings, getUser, handleAuthCallback, login, logout, oauthLogin, recoverPassword,
   requestPasswordRecovery, signup,
 } from "@netlify/identity";
+import { emptyStudioWorkspace, loadTestProfiles } from "./studio-profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
 const account = byId("account");
@@ -54,6 +55,7 @@ function showAccount(next, message = "") {
   status.textContent = message;
   byId("dashboard-link").hidden = true;
   byId("admin-link").hidden = true;
+  byId("studio-operator-section").hidden = true;
   profile.hidden = true;
   account.hidden = false;
   googleButton.hidden = true;
@@ -107,6 +109,82 @@ function showProfile(user, saved, message = "") {
   account.reset();
   account.hidden = true;
   profile.hidden = false;
+  byId("studio-operator-section").hidden = false;
+  void updateStudioOperators();
+}
+
+const studioOperator = byId("active-operator");
+const loadProfiles = byId("load-test-profiles");
+const studioOperatorStatus = byId("studio-operator-status");
+let updatingStudioOperators = false;
+
+async function studioWorkspaceRequest(options) {
+  const response = await fetch("/api/studio-workspace", options);
+  const payload = await response.json();
+  if (!response.ok) throw Error(payload.error || "Studio workspace is unavailable.");
+  return payload;
+}
+
+function displayStudioOperators(workspace) {
+  studioOperator.replaceChildren(new Option("Select an operator", ""));
+  for (const operator of workspace.operators) {
+    studioOperator.add(new Option(operator.name, operator.id));
+  }
+  studioOperator.value = workspace.active ?? "";
+  if (studioOperator.selectedIndex < 0) studioOperator.value = "";
+}
+
+async function updateStudioOperators(change) {
+  if (updatingStudioOperators) return;
+  updatingStudioOperators = true;
+  studioOperator.disabled = true;
+  loadProfiles.disabled = true;
+  let workspace;
+  try {
+    const current = await studioWorkspaceRequest();
+    workspace = current.workspace ?? emptyStudioWorkspace();
+    displayStudioOperators(workspace);
+    if (change) {
+      const next = structuredClone(workspace);
+      change(next);
+      await studioWorkspaceRequest({
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspace: next, revision: current.revision }),
+      });
+      workspace = next;
+      displayStudioOperators(workspace);
+      studioOperatorStatus.textContent = workspace.active
+        ? "Studio operator saved. View Dashboard to open their workspace."
+        : "Studio operator selection cleared.";
+    } else {
+      studioOperatorStatus.textContent = "";
+    }
+  } catch (error) {
+    studioOperatorStatus.textContent = error.message || "Studio operator settings could not be loaded.";
+  } finally {
+    updatingStudioOperators = false;
+    studioOperator.disabled = studioOperator.options.length <= 1;
+    loadProfiles.disabled = false;
+  }
+}
+
+studioOperator.onchange = () => {
+  const id = studioOperator.value;
+  void updateStudioOperators(workspace => {
+    if (id && !workspace.operators.some(operator => operator.id === id)) {
+      throw Error("This operator is no longer available.");
+    }
+    workspace.active = id || null;
+  });
+};
+loadProfiles.onclick = () => void updateStudioOperators(loadTestProfiles);
+for (const id of ["dashboard-link", "continue"]) {
+  byId(id).addEventListener("click", event => {
+    if (updatingStudioOperators) {
+      event.preventDefault();
+      studioOperatorStatus.textContent = "Please wait for the Studio operator selection to save.";
+    }
+  });
 }
 
 async function submit(form, action) {
