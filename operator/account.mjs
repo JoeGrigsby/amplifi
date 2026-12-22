@@ -2,7 +2,7 @@ import {
   confirmEmail, getSettings, getUser, handleAuthCallback, login, logout, oauthLogin, recoverPassword,
   requestPasswordRecovery, signup,
 } from "@netlify/identity";
-import { emptyStudioWorkspace, importDemoRoster, loadTestProfiles, studioPhotoUrl } from "./studio-profiles.mjs";
+import { emptyStudioWorkspace, importDemoRoster, loadTestProfiles, studioPhotoData, studioPhotoUrl } from "./studio-profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
 const account = byId("account");
@@ -142,9 +142,10 @@ function displayProfile(operator) {
     }
     : storedProfile.draft ?? storedProfile.values);
   byId("title").textContent = operator ? operator.name + " · Operator profile" : "Your operator profile";
-  const photo = studioPhotoUrl(values.profile_photo ?? operator?.profilePhoto);
+  const photoUrl = studioPhotoUrl(values.profile_photo ?? operator?.profilePhoto);
+  const photo = photoUrl || studioPhotoData(operator?.profilePhotoData);
   byId("operator-photo").hidden = !operator;
-  photoInput.value = photo;
+  photoInput.value = photoUrl;
   photoPreview.hidden = !photo;
   if (photo) photoPreview.src = photo;
   else photoPreview.removeAttribute("src");
@@ -268,7 +269,7 @@ importRoster.onclick = async () => {
   if (!file) return;
   importRoster.disabled = true;
   try {
-    if (file.size > 500000) throw Error("The demo roster file is too large.");
+    if (file.size > 1_500_000) throw Error("The demo roster file is too large.");
     const roster = JSON.parse(await file.text());
     await updateStudioOperators(workspace => {
       importDemoRoster(workspace, roster);

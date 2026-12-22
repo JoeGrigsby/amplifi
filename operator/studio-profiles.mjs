@@ -72,6 +72,17 @@ export function studioPhotoUrl(value) {
   }
 }
 
+export function studioPhotoData(value) {
+  const prefix = 'data:image/webp;base64,';
+  if (typeof value !== 'string' || !value.startsWith(prefix) || value.length > 200_023) return '';
+  try {
+    const bytes = atob(value.slice(prefix.length));
+    return bytes.startsWith('RIFF') && bytes.slice(8, 12) === 'WEBP' ? value : '';
+  } catch {
+    return '';
+  }
+}
+
 export function importDemoRoster(db, roster) {
   const valid = (value, max) => typeof value === 'string' && value.trim() && value.length <= max;
   const mechFields = ['name', 'purpose', 'capabilities', 'criteria', 'boundaries', 'tests'];
@@ -84,6 +95,7 @@ export function importDemoRoster(db, roster) {
         !valid(entry.name, 100) || isJoeProfile(entry) || !valid(entry.domain, 120) ||
         !valid(entry.credentials, 1200) || !valid(entry.location, 120) ||
         !valid(entry.website, 400) || !studioPhotoUrl(entry.website) ||
+        (entry.photoData !== undefined && !studioPhotoData(entry.photoData)) ||
         (entry.photo && (!valid(entry.photo, 2048) || !studioPhotoUrl(entry.photo))) ||
         !Array.isArray(entry.mechs) || entry.mechs.length < 1 || entry.mechs.length > 3 ||
         entry.mechs.some(mech => !mech || mechFields.some(field => !valid(mech[field], field === 'name' ? 120 : 2000))) ||
@@ -124,6 +136,9 @@ export function importDemoRoster(db, roster) {
         rights: 'Synthetic demo profile for private evaluation.',
       };
       db.operators.push(operator);
+    }
+    if (entry.photoData && !operator.profilePhoto && !operator.profilePhotoData) {
+      operator.profilePhotoData = entry.photoData;
     }
     for (const mech of entry.mechs) {
       if (db.mechs.some(item => item.operatorId === operator.id && item.name === mech.name)) continue;
