@@ -70,7 +70,11 @@ function showAccount(next, message = "") {
 async function profileRequest(options) {
   const response = await fetch("/api/operator-profile", options);
   const payload = await response.json();
-  if (!response.ok) throw Error(payload.error || "Profile storage is unavailable.");
+  if (!response.ok) {
+    const error = Error(payload.error || "Profile storage is unavailable.");
+    error.status = response.status;
+    throw error;
+  }
   return payload.profile;
 }
 
@@ -92,7 +96,10 @@ async function openProfile(user, message = "") {
     };
     showProfile(user, storedProfile, message);
   } catch (error) {
-    status.textContent = error.message;
+    const message = error.status === 401
+      ? "Your session expired. Sign in again to open your operator profile."
+      : "Your profile could not be loaded. Sign in again to retry.";
+    showAccount("login", message);
   }
 }
 
