@@ -5,7 +5,7 @@ export function emptyStudioWorkspace() {
 }
 
 export function loadTestProfiles(db) {
-  const samples = [
+  const samples = db.demoRosterImported ? [] : [
     {
       key: 'sample-child-development',
       name: 'Alex Morgan',
@@ -62,3 +62,78 @@ export function ensureJoePilot(db) {
   return o;
 }
 
+
+export function studioPhotoUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+export function importDemoRoster(db, roster) {
+  const valid = (value, max) => typeof value === 'string' && value.trim() && value.length <= max;
+  const mechFields = ['name', 'purpose', 'capabilities', 'criteria', 'boundaries', 'tests'];
+  if (!Array.isArray(roster) || !roster.length || roster.length > 50) {
+    throw Error('Choose a demo roster with 1 to 50 operators.');
+  }
+  const keys = new Set();
+  for (const entry of roster) {
+    if (!entry || !/^shortlist-[a-z0-9-]{1,90}$/.test(entry.key) || keys.has(entry.key) ||
+        !valid(entry.name, 100) || isJoeProfile(entry) || !valid(entry.domain, 120) ||
+        !valid(entry.credentials, 1200) || !valid(entry.location, 120) ||
+        !valid(entry.website, 400) || !studioPhotoUrl(entry.website) ||
+        (entry.photo && (!valid(entry.photo, 2048) || !studioPhotoUrl(entry.photo))) ||
+        !Array.isArray(entry.mechs) || entry.mechs.length < 1 || entry.mechs.length > 3 ||
+        entry.mechs.some(mech => !mech || mechFields.some(field => !valid(mech[field], field === 'name' ? 120 : 2000))) ||
+        new Set(entry.mechs.map(mech => mech.name)).size !== entry.mechs.length) {
+      throw Error('The roster has an invalid operator or Mech.');
+    }
+    keys.add(entry.key);
+  }
+
+  const retired = new Set(db.operators.filter(operator =>
+    ['sample-child-development', 'sample-organizational-change'].includes(operator.demoKey)
+  ).map(operator => operator.id));
+  if (retired.size) {
+    const retiredMechs = new Set(db.mechs.filter(mech => retired.has(mech.operatorId)).map(mech => mech.id));
+    const archive = db.archivedTestProfiles ??= {};
+    for (const [collection, shouldArchive] of [
+      ['operators', item => retired.has(item.id)],
+      ['assets', item => retired.has(item.operatorId)],
+      ['mechs', item => retiredMechs.has(item.id)],
+      ['licenses', item => retiredMechs.has(item.mechId)],
+      ['deployments', item => retiredMechs.has(item.mechId)],
+    ]) {
+      const items = db[collection] ?? [];
+      archive[collection] = [...(archive[collection] ?? []), ...items.filter(shouldArchive)];
+      db[collection] = items.filter(item => !shouldArchive(item));
+    }
+  }
+  const joe = db.operators.find(isJoeProfile) ?? ensureJoePilot(db);
+  if (!db.operators.some(operator => operator.id === db.active)) db.active = joe.id;
+
+  for (const entry of roster) {
+    let operator = db.operators.find(item => item.demoKey === entry.key);
+    if (!operator) {
+      operator = {
+        id: uid(), demoKey: entry.key, synthetic: true, name: entry.name, type: 'Independent',
+        domain: entry.domain, credentials: entry.credentials, location: entry.location,
+        profileHeadline: entry.domain, profileWebsite: entry.website, profilePhoto: studioPhotoUrl(entry.photo),
+        rights: 'Synthetic demo profile for private evaluation.',
+      };
+      db.operators.push(operator);
+    }
+    for (const mech of entry.mechs) {
+      if (db.mechs.some(item => item.operatorId === operator.id && item.name === mech.name)) continue;
+      db.mechs.push({
+        ...Object.fromEntries(mechFields.map(field => [field, mech[field]])),
+        id: uid(), operatorId: operator.id, visibility: 'Private', links: [],
+        data: 'Synthetic Mech for private evaluation. Use supplied or anonymized examples.',
+        licenseTerms: 'Private evaluation only', price: '0', commercialModel: 'One-time', billingTerms: 'Not active',
+      });
+    }
+  }
+  db.demoRosterImported = true;
+}

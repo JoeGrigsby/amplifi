@@ -59,10 +59,23 @@
         <select id="active-operator" disabled><option value="">Select an operator</option></select>
         <button type="button" id="load-test-profiles" disabled>Load test profiles</button>
       </div>
+      <details>
+        <summary>Import demo roster</summary>
+        <label for="demo-roster">Demo roster file</label>
+        <input type="file" id="demo-roster" accept=".json,application/json">
+        <button type="button" id="import-demo-roster" disabled>Import roster</button>
+      </details>
       <p id="studio-operator-status" role="status"></p>
     </section>
     <form id="profile" hidden>
       <p>Signed in as <strong id="email"></strong></p>
+      <div id="operator-photo" hidden>
+        <img id="operator-photo-preview" width="80" height="80" alt="" referrerpolicy="no-referrer" style="border-radius:50%;object-fit:cover" hidden>
+        <p id="operator-photo-initials" aria-hidden="true"></p>
+        <label>Profile photo URL
+          <input type="url" name="profile_photo" maxlength="2048" placeholder="https://…">
+        </label>
+      </div>
       <label>
         <span id="full_name-label">Full name</span>
         <input aria-labelledby="full_name-label" aria-describedby="full_name-example" name="full_name" autocomplete="name" maxlength="100" required>

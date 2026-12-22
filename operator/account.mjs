@@ -2,7 +2,7 @@ import {
   confirmEmail, getSettings, getUser, handleAuthCallback, login, logout, oauthLogin, recoverPassword,
   requestPasswordRecovery, signup,
 } from "@netlify/identity";
-import { emptyStudioWorkspace, loadTestProfiles } from "./studio-profiles.mjs";
+import { emptyStudioWorkspace, importDemoRoster, loadTestProfiles, studioPhotoUrl } from "./studio-profiles.mjs";
 
 const byId = (id) => document.getElementById(id);
 const account = byId("account");
@@ -121,6 +121,15 @@ function showProfile(user, saved, message = "") {
 
 const studioOperator = byId("active-operator");
 const loadProfiles = byId("load-test-profiles");
+const rosterFile = byId("demo-roster");
+const importRoster = byId("import-demo-roster");
+const photoInput = profile.elements.namedItem("profile_photo");
+const photoPreview = byId("operator-photo-preview");
+const photoInitials = byId("operator-photo-initials");
+photoPreview.onerror = () => {
+  photoPreview.hidden = true;
+  photoInitials.hidden = false;
+};
 const studioOperatorStatus = byId("studio-operator-status");
 let updatingStudioOperators = false;
 
@@ -133,7 +142,17 @@ function displayProfile(operator) {
     }
     : storedProfile.draft ?? storedProfile.values);
   byId("title").textContent = operator ? operator.name + " · Operator profile" : "Your operator profile";
-  byId("intro").textContent = operator
+  const photo = studioPhotoUrl(values.profile_photo ?? operator?.profilePhoto);
+  byId("operator-photo").hidden = !operator;
+  photoInput.value = photo;
+  photoPreview.hidden = !photo;
+  if (photo) photoPreview.src = photo;
+  else photoPreview.removeAttribute("src");
+  photoInitials.hidden = Boolean(photo);
+  photoInitials.textContent = operator?.name?.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase() ?? "";
+  byId("intro").textContent = operator?.synthetic
+    ? ["Synthetic demo profile", operator.location].filter(Boolean).join(" · ")
+    : operator
     ? "Edit the professional details for this Studio operator."
     : "Describe what you do and where your expertise comes from.";
   byId("profile-visibility").textContent = operator
@@ -148,7 +167,9 @@ function displayProfile(operator) {
 }
 
 function readProfile() {
-  return Object.fromEntries(fields.map(key => [key, profile.elements.namedItem(key).value.trim()]));
+  const values = Object.fromEntries(fields.map(key => [key, profile.elements.namedItem(key).value.trim()]));
+  if (selectedOperator) values.profile_photo = photoInput.value.trim();
+  return values;
 }
 
 function saveWorkspace(workspace, revision) {
@@ -164,12 +185,14 @@ async function saveOperatorProfile(id, values, draft) {
   if (!operator || workspace.active !== id) {
     throw Error("The active Studio operator changed. Select the operator again before saving.");
   }
+  const photo = studioPhotoUrl(values.profile_photo);
+  if (values.profile_photo && !photo) throw Error("Enter an HTTPS URL for the profile photo.");
   if (draft) {
     operator.profileDraft = values;
   } else {
     Object.assign(operator, {
       name: values.full_name, domain: values.expertise, credentials: values.background,
-      profileHeadline: values.headline, profileWebsite: values.website,
+      profileHeadline: values.headline, profileWebsite: values.website, profilePhoto: photo,
     });
     delete operator.profileDraft;
   }
@@ -200,6 +223,7 @@ async function updateStudioOperators(change) {
   updatingStudioOperators = true;
   studioOperator.disabled = true;
   loadProfiles.disabled = true;
+  importRoster.disabled = true;
   let workspace;
   try {
     const current = await studioWorkspaceRequest();
@@ -207,11 +231,11 @@ async function updateStudioOperators(change) {
     displayStudioOperators(workspace);
     if (change) {
       const next = structuredClone(workspace);
-      change(next);
+      const changeResult = change(next);
       await saveWorkspace(next, current.revision);
       workspace = next;
       displayStudioOperators(workspace);
-      studioOperatorStatus.textContent = workspace.active
+      studioOperatorStatus.textContent = typeof changeResult === "string" ? changeResult : workspace.active
         ? "Studio operator saved. View Dashboard to open their workspace."
         : "Studio operator selection cleared.";
     } else {
@@ -224,6 +248,7 @@ async function updateStudioOperators(change) {
     updatingStudioOperators = false;
     studioOperator.disabled = studioOperator.options.length <= 1;
     loadProfiles.disabled = false;
+    importRoster.disabled = !rosterFile.files.length;
   }
 }
 
@@ -237,6 +262,24 @@ studioOperator.onchange = () => {
   });
 };
 loadProfiles.onclick = () => void updateStudioOperators(loadTestProfiles);
+rosterFile.onchange = () => { importRoster.disabled = updatingStudioOperators || !rosterFile.files.length; };
+importRoster.onclick = async () => {
+  const file = rosterFile.files[0];
+  if (!file) return;
+  importRoster.disabled = true;
+  try {
+    if (file.size > 500000) throw Error("The demo roster file is too large.");
+    const roster = JSON.parse(await file.text());
+    await updateStudioOperators(workspace => {
+      importDemoRoster(workspace, roster);
+      return `Imported ${roster.length} synthetic operator profiles and their private Mechs.`;
+    });
+  } catch (error) {
+    studioOperatorStatus.textContent = error instanceof SyntaxError ? "Choose a valid JSON demo roster." : error.message;
+  } finally {
+    importRoster.disabled = updatingStudioOperators || !rosterFile.files.length;
+  }
+};
 for (const id of ["dashboard-link", "continue"]) {
   byId(id).addEventListener("click", event => {
     if (updatingStudioOperators || savingOperator) {
