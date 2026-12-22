@@ -10,6 +10,9 @@ const profile = byId("profile");
 const status = byId("status");
 const profileStatus = byId("profile-status");
 let storedProfile;
+let selectedOperator;
+let savingOperator = false;
+const unsaved = new Map();
 const saveProfileButton = byId("save-profile");
 
 function showProfileStatus(message, state = "") {
@@ -56,6 +59,8 @@ function showAccount(next, message = "") {
   byId("dashboard-link").hidden = true;
   byId("admin-link").hidden = true;
   byId("studio-operator-section").hidden = true;
+  selectedOperator = null;
+  unsaved.clear();
   profile.hidden = true;
   account.hidden = false;
   googleButton.hidden = true;
@@ -92,19 +97,13 @@ async function openProfile(user, message = "") {
 }
 
 function showProfile(user, saved, message = "") {
-  const draft = saved.draft;
-  const values = draft ?? saved.values;
-  byId("title").textContent = "Your operator profile";
-  byId("intro").textContent = "Describe what you do and where your expertise comes from.";
   byId("email").textContent = user.email;
-  for (const key of fields) {
-    profile.elements.namedItem(key).value = typeof values[key] === "string" ? values[key] : "";
-  }
+  displayProfile(null);
   byId("admin-link").hidden = !user.roles?.includes("platform_admin");
   const profileComplete = saved.complete;
   byId("dashboard-link").hidden = !profileComplete;
   byId("continue").hidden = !profileComplete;
-  status.textContent = message || (draft ? "Your saved draft is ready to continue." : "");
+  status.textContent = message || (saved.draft ? "Your saved draft is ready to continue." : "");
   showProfileStatus("");
   account.reset();
   account.hidden = true;
@@ -118,6 +117,61 @@ const loadProfiles = byId("load-test-profiles");
 const studioOperatorStatus = byId("studio-operator-status");
 let updatingStudioOperators = false;
 
+function displayProfile(operator) {
+  selectedOperator = operator;
+  const values = unsaved.get(operator?.id ?? "") ?? (operator
+    ? operator.profileDraft ?? {
+      full_name: operator.name, expertise: operator.domain, background: operator.credentials,
+      headline: operator.profileHeadline, website: operator.profileWebsite,
+    }
+    : storedProfile.draft ?? storedProfile.values);
+  byId("title").textContent = operator ? operator.name + " · Operator profile" : "Your operator profile";
+  byId("intro").textContent = operator
+    ? "Edit the professional details for this Studio operator."
+    : "Describe what you do and where your expertise comes from.";
+  byId("profile-visibility").textContent = operator
+    ? "These details are saved to the selected Studio operator."
+    : "Your profile is saved to your account. It is visible to you and AmpliFi administrators.";
+  for (const key of fields) {
+    profile.elements.namedItem(key).value = typeof values[key] === "string" ? values[key] : "";
+  }
+  byId("dashboard-link").hidden = !(operator || storedProfile.complete);
+  byId("continue").hidden = byId("dashboard-link").hidden;
+  showProfileStatus("");
+}
+
+function readProfile() {
+  return Object.fromEntries(fields.map(key => [key, profile.elements.namedItem(key).value.trim()]));
+}
+
+function saveWorkspace(workspace, revision) {
+  return studioWorkspaceRequest({
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ workspace, revision }),
+  });
+}
+
+async function saveOperatorProfile(id, values, draft) {
+  const { workspace, revision } = await studioWorkspaceRequest();
+  const operator = workspace?.operators.find(item => item.id === id);
+  if (!operator || workspace.active !== id) {
+    throw Error("The active Studio operator changed. Select the operator again before saving.");
+  }
+  if (draft) {
+    operator.profileDraft = values;
+  } else {
+    Object.assign(operator, {
+      name: values.full_name, domain: values.expertise, credentials: values.background,
+      profileHeadline: values.headline, profileWebsite: values.website,
+    });
+    delete operator.profileDraft;
+  }
+  await saveWorkspace(workspace, revision);
+  unsaved.delete(id);
+  displayStudioOperators(workspace);
+  displayProfile(operator);
+}
+
 async function studioWorkspaceRequest(options) {
   const response = await fetch("/api/studio-workspace", options);
   const payload = await response.json();
@@ -126,7 +180,7 @@ async function studioWorkspaceRequest(options) {
 }
 
 function displayStudioOperators(workspace) {
-  studioOperator.replaceChildren(new Option("Select an operator", ""));
+  studioOperator.replaceChildren(new Option("My account profile", ""));
   for (const operator of workspace.operators) {
     studioOperator.add(new Option(operator.name, operator.id));
   }
@@ -135,7 +189,7 @@ function displayStudioOperators(workspace) {
 }
 
 async function updateStudioOperators(change) {
-  if (updatingStudioOperators) return;
+  if (updatingStudioOperators || savingOperator) return;
   updatingStudioOperators = true;
   studioOperator.disabled = true;
   loadProfiles.disabled = true;
@@ -147,10 +201,7 @@ async function updateStudioOperators(change) {
     if (change) {
       const next = structuredClone(workspace);
       change(next);
-      await studioWorkspaceRequest({
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ workspace: next, revision: current.revision }),
-      });
+      await saveWorkspace(next, current.revision);
       workspace = next;
       displayStudioOperators(workspace);
       studioOperatorStatus.textContent = workspace.active
@@ -159,6 +210,7 @@ async function updateStudioOperators(change) {
     } else {
       studioOperatorStatus.textContent = "";
     }
+    if (!profile.hidden) displayProfile(workspace.operators.find(operator => operator.id === workspace.active) ?? null);
   } catch (error) {
     studioOperatorStatus.textContent = error.message || "Studio operator settings could not be loaded.";
   } finally {
@@ -180,7 +232,7 @@ studioOperator.onchange = () => {
 loadProfiles.onclick = () => void updateStudioOperators(loadTestProfiles);
 for (const id of ["dashboard-link", "continue"]) {
   byId(id).addEventListener("click", event => {
-    if (updatingStudioOperators) {
+    if (updatingStudioOperators || savingOperator) {
       event.preventDefault();
       studioOperatorStatus.textContent = "Please wait for the Studio operator selection to save.";
     }
@@ -230,13 +282,37 @@ account.onsubmit = (event) => {
   });
 };
 
-profile.addEventListener("input", () => showProfileStatus(""));
+profile.addEventListener("input", () => {
+  unsaved.set(selectedOperator?.id ?? "", readProfile());
+  showProfileStatus("");
+});
 profile.onsubmit = (event) => {
   event.preventDefault();
-  const data = Object.fromEntries(fields.map((key) => [key, profile.elements.namedItem(key).value.trim()]));
-  if (event.submitter === byId("save-progress")) {
+  if (updatingStudioOperators || savingOperator) return;
+  const data = readProfile();
+  const draft = event.submitter === byId("save-progress");
+  if (selectedOperator) {
+    if (!draft && (!data.full_name || !data.expertise || (data.website && !/^https?:\/\//i.test(data.website)))) {
+      showProfileStatus("Enter the operator name and expertise, and use a valid HTTP or HTTPS website if provided.", "error");
+      return;
+    }
+    const id = selectedOperator.id;
+    savingOperator = true;
+    studioOperator.disabled = true;
+    loadProfiles.disabled = true;
+    return submit(profile, async () => {
+      await saveOperatorProfile(id, data, draft);
+      showProfileStatus(draft ? "Operator profile progress saved." : "Profile Saved", draft ? "success" : "saved");
+    }).finally(() => {
+      savingOperator = false;
+      studioOperator.disabled = studioOperator.options.length <= 1;
+      loadProfiles.disabled = false;
+    });
+  }
+  if (draft) {
     return submit(profile, async () => {
       storedProfile = await saveStoredProfile({ ...storedProfile, draft: data });
+      unsaved.delete("");
       showProfileStatus("Progress saved. You can return to finish your profile later.", "success");
     });
   }
@@ -250,6 +326,7 @@ profile.onsubmit = (event) => {
   }
   return submit(profile, async () => {
     storedProfile = await saveStoredProfile({ complete: true, values: data, draft: null });
+    unsaved.delete("");
     byId("dashboard-link").hidden = false;
     byId("continue").hidden = false;
     showProfileStatus("Profile Saved", "saved");
