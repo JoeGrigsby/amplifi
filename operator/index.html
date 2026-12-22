@@ -6,6 +6,27 @@
   <title>Operator account | AmpliFi</title>
   <link rel="stylesheet" href="/operator/account.css">
   <style>
+    .operator-heading:has(#operator-photo-preview:not([hidden]), #operator-photo-initials:not([hidden]):not(:empty)) {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    #operator-photo-preview, #operator-photo-initials {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      flex: none;
+    }
+    #operator-photo-preview { object-fit: cover; }
+    #operator-photo-initials:empty { display: none; }
+    #operator-photo-initials {
+      display: grid;
+      place-items: center;
+      background: #f3f3f3;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
     .field-example { display: block; margin-top: 5px; color: #505050; font-weight: 400; }
     .studio-operator-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
     .studio-operator-controls label { margin: 0; }
@@ -22,8 +43,14 @@
     </nav>
   </header>
   <main>
-    <h1 id="title">Operator account</h1>
-    <p id="intro">Create an account to start your AmpliFi operator profile.</p>
+    <div class="operator-heading">
+      <img id="operator-photo-preview" width="88" height="88" alt="" referrerpolicy="no-referrer" hidden>
+      <span id="operator-photo-initials" aria-hidden="true" hidden></span>
+      <div>
+        <h1 id="title">Operator account</h1>
+        <p id="intro">Create an account to start your AmpliFi operator profile.</p>
+      </div>
+    </div>
     <p id="status" role="status" aria-live="polite">Checking your account…</p>
     <form id="account" hidden>
       <label>
@@ -70,8 +97,6 @@
     <form id="profile" hidden>
       <p>Signed in as <strong id="email"></strong></p>
       <div id="operator-photo" hidden>
-        <img id="operator-photo-preview" width="80" height="80" alt="" referrerpolicy="no-referrer" style="border-radius:50%;object-fit:cover" hidden>
-        <p id="operator-photo-initials" aria-hidden="true"></p>
         <label>Profile photo URL
           <input type="url" name="profile_photo" maxlength="2048" placeholder="https://…">
         </label>
