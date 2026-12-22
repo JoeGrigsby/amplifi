@@ -97,6 +97,13 @@
     <form id="profile" hidden>
       <p>Signed in as <strong id="email"></strong></p>
       <div id="operator-photo" hidden>
+        <div id="operator-photo-actions" hidden>
+          <label>Upload profile photo
+            <input id="operator-photo-file" type="file" accept="image/jpeg,image/png,image/webp">
+          </label>
+          <button id="operator-photo-delete" type="button" hidden>Delete photo</button>
+          <p id="operator-photo-status" role="status"></p>
+        </div>
         <label>Profile photo URL
           <input type="url" name="profile_photo" maxlength="2048" placeholder="https://…">
         </label>
