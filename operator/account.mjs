@@ -126,6 +126,10 @@ const importRoster = byId("import-demo-roster");
 const photoInput = profile.elements.namedItem("profile_photo");
 const photoPreview = byId("operator-photo-preview");
 const photoInitials = byId("operator-photo-initials");
+const photoFile = byId("operator-photo-file");
+const deletePhoto = byId("operator-photo-delete");
+const photoStatus = byId("operator-photo-status");
+byId("operator-photo-actions").hidden = false;
 photoPreview.onerror = () => {
   photoPreview.hidden = true;
   photoInitials.hidden = false;
@@ -146,6 +150,9 @@ function displayProfile(operator) {
   const photo = photoUrl || studioPhotoData(operator?.profilePhotoData);
   byId("operator-photo").hidden = !operator;
   photoInput.value = photoUrl;
+  photoFile.value = "";
+  deletePhoto.hidden = !photo;
+  photoStatus.textContent = "";
   photoPreview.hidden = !photo;
   if (photo) photoPreview.src = photo;
   else photoPreview.removeAttribute("src");
@@ -219,7 +226,7 @@ function displayStudioOperators(workspace) {
   if (studioOperator.selectedIndex < 0) studioOperator.value = "";
 }
 
-async function updateStudioOperators(change) {
+async function updateStudioOperators(change, onSaved) {
   if (updatingStudioOperators || savingOperator) return;
   updatingStudioOperators = true;
   studioOperator.disabled = true;
@@ -232,9 +239,10 @@ async function updateStudioOperators(change) {
     displayStudioOperators(workspace);
     if (change) {
       const next = structuredClone(workspace);
-      const changeResult = change(next);
+      const changeResult = await change(next);
       await saveWorkspace(next, current.revision);
       workspace = next;
+      onSaved?.();
       displayStudioOperators(workspace);
       studioOperatorStatus.textContent = typeof changeResult === "string" ? changeResult : workspace.active
         ? "Studio operator saved. View Dashboard to open their workspace."
@@ -243,6 +251,7 @@ async function updateStudioOperators(change) {
       studioOperatorStatus.textContent = "";
     }
     if (!profile.hidden) displayProfile(workspace.operators.find(operator => operator.id === workspace.active) ?? null);
+    return true;
   } catch (error) {
     studioOperatorStatus.textContent = error.message || "Studio operator settings could not be loaded.";
   } finally {
@@ -252,6 +261,58 @@ async function updateStudioOperators(change) {
     importRoster.disabled = !rosterFile.files.length;
   }
 }
+
+async function encodeOperatorPhoto(file) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10_000_000) {
+    throw Error("Choose a JPEG, PNG, or WebP image under 10 MB.");
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const data = studioPhotoData(canvas.toDataURL("image/webp", 0.82));
+    if (!data) throw Error("This browser could not prepare the profile photo.");
+    return data;
+  } finally {
+    bitmap.close();
+  }
+}
+
+async function changeOperatorPhoto(file) {
+  if (!selectedOperator || updatingStudioOperators || savingOperator) return;
+  const id = selectedOperator.id;
+  const message = file ? "Profile photo updated." : "Profile photo deleted.";
+  photoFile.disabled = true;
+  deletePhoto.disabled = true;
+  photoStatus.textContent = file ? "Uploading photo…" : "Deleting photo…";
+  try {
+    const saved = await updateStudioOperators(async workspace => {
+      const operator = workspace.operators.find(item => item.id === id);
+      if (!operator || workspace.active !== id) throw Error("Select the operator again before changing the photo.");
+      operator.profilePhotoData = file ? await encodeOperatorPhoto(file) : "";
+      delete operator.profilePhoto;
+      if (operator.profileDraft) delete operator.profileDraft.profile_photo;
+      return message;
+    }, () => {
+      const unsavedProfile = unsaved.get(id);
+      if (unsavedProfile) delete unsavedProfile.profile_photo;
+    });
+    photoStatus.textContent = saved ? message : studioOperatorStatus.textContent;
+  } finally {
+    photoFile.value = "";
+    photoFile.disabled = false;
+    deletePhoto.disabled = false;
+  }
+}
+
+photoFile.onchange = () => {
+  const file = photoFile.files[0];
+  if (file) void changeOperatorPhoto(file);
+};
+deletePhoto.onclick = () => void changeOperatorPhoto();
 
 studioOperator.onchange = () => {
   const id = studioOperator.value;
